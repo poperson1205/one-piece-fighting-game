@@ -380,6 +380,12 @@
       .slot .badge.ready { background: #177a3c; color: #d9ffe4; }
       .slot .badge.bot { background: #4a3a14; color: #ffe1a0; }
       .slot .badge.you { background: #b45309; color: #fff3d6; }
+      .coop-slots { background: rgba(10,16,32,.78); border: 1px solid var(--line); border-top: 4px solid #35bc62; padding: 9px 11px 11px; margin: 6px 0 10px; }
+      .coop-slots h3 { margin: 0 0 7px; font-family: "Black Han Sans", sans-serif; font-weight: 400; font-size: 16px; letter-spacing: .05em; color: #8ff0b3; }
+      .coop-slots h3 span { font-family: inherit; font-size: 13px; color: var(--muted); }
+      .coop-slots .slot { min-height: 36px; padding: 5px 9px; }
+      .slot .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; border: 1px solid rgba(0,0,0,.6); }
+      .slot.empty { opacity: .45; }
       .lobby-status { text-align: center; min-height: 22px; font-weight: 800; font-size: 14px; color: #ffe9c9; margin: 2px 0 8px; line-height: 1.5; }
       .lobby-status.error { color: #ff9a8a; }
       .lobby .fine { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.6; margin: 4px 0 2px; }
@@ -520,6 +526,13 @@
         text-shadow: 2px 2px 0 rgba(0,0,0,.75), -1px -1px 0 rgba(0,0,0,.6);
       }
       body.defense .hero-plate { display: block; }
+      .player-plate {
+        position: absolute; z-index: 5; transform: translate(-50%, -100%);
+        display: none; pointer-events: none; white-space: nowrap;
+        font-family: "Black Han Sans", sans-serif; font-size: 12px;
+        text-shadow: 2px 2px 0 rgba(0,0,0,.75), -1px -1px 0 rgba(0,0,0,.6);
+      }
+      body.defense .player-plate { display: block; }
       /* dash / assist exist only in defense; actions become 3x2 there */
       #dashBtn, #assistBtn { display: none; }
       body.defense #dashBtn, body.defense #assistBtn { display: flex; }
@@ -863,6 +876,7 @@
         </div>
         <div class="boss-bar" id="bossBar"><span id="bossName">보스</span><div class="boss-stack"><div class="boss-track"><div id="bossFill"></div></div><div class="stagger-track" id="staggerTrack"><div id="staggerFill"></div></div></div><span id="bossPattern"></span></div>
         <div class="hero-plate" id="heroPlate">★ 루피</div>
+        <div id="playerPlates" aria-hidden="true"></div>
         <div class="auto-toasts" id="autoToasts" aria-live="polite"></div>
         <div class="flash" id="flash" aria-hidden="true"></div>
         <div class="combo" id="combo"></div>
@@ -880,7 +894,7 @@
         <div class="lobby show" id="lobby" aria-label="게임 메뉴와 온라인 로비">
           <div class="lobby-card">
             <h2 id="lobbyTitle">밀짚모자 격투장</h2>
-            <p class="sub">원피스 주요 캐릭터 50명 — 골라서 싱글·2대2·온라인으로 붙어보세요!</p>
+            <p class="sub" id="lobbySub">원피스 주요 캐릭터 50명 — 싱글·2대2·온라인 대전부터 최대 8명 협동 디펜스까지!</p>
             <div class="row">
               <input id="nickInput" type="text" maxlength="10" placeholder="닉네임 (예: 해적왕)" autocomplete="off" aria-label="닉네임" />
             </div>
@@ -888,7 +902,8 @@
               <button type="button" class="lbtn primary" id="singleBtn">싱글 vs CPU</button>
               <button type="button" class="lbtn gold" id="createBtn">온라인 방 만들기</button>
               <button type="button" class="lbtn" id="practiceBtn">봇과 2대2</button>
-              <button type="button" class="lbtn green" id="defenseBtn">랜덤 디펜스</button>
+              <button type="button" class="lbtn green" id="defenseBtn">랜덤 디펜스 (혼자)</button>
+              <button type="button" class="lbtn gold" id="defenseCoopBtn">디펜스 협동 (최대 8명)</button>
             </div>
             <div class="row" id="joinRow">
               <input id="codeInput" type="text" maxlength="6" placeholder="방 코드" autocomplete="off" autocapitalize="characters" aria-label="방 코드" />
@@ -903,14 +918,18 @@
               <div class="team-box a"><h3>TEAM A</h3><div id="teamASlots"></div></div>
               <div class="team-box b"><h3>TEAM B</h3><div id="teamBSlots"></div></div>
             </div>
-            <div class="lobby-status" id="lobbyStatus" role="status">혼자 연습하거나, 방을 만들어 친구 3명까지 초대할 수 있어요. 빈 자리는 봇이 채워요.</div>
+            <div class="coop-slots" id="coopSlotsBox" style="display:none">
+              <h3>협동 부대 <span id="coopCount"></span></h3>
+              <div id="coopSlots"></div>
+            </div>
+            <div class="lobby-status" id="lobbyStatus" role="status">혼자 연습하거나, 대전 방(최대 4명)·디펜스 협동 방(최대 8명)을 만들어 친구를 초대할 수 있어요.</div>
             <div class="row" id="lobbyActions" style="display:none">
               <button type="button" class="lbtn gold" id="pickBtn">캐릭터 선택</button>
               <button type="button" class="lbtn" id="readyBtn">준비 완료</button>
               <button type="button" class="lbtn primary" id="startBtn" style="display:none">경기 시작!</button>
               <button type="button" class="lbtn" id="leaveBtn">방 나가기</button>
             </div>
-            <p class="fine">방장이 경기를 진행해요. 방장이 나가면 경기가 종료돼요.<br />닉네임만 사용하고, 계정이나 개인정보는 필요 없어요.</p>
+            <p class="fine" id="lobbyFine">방장이 경기를 진행해요. 방장이 나가면 경기가 종료돼요.<br />닉네임만 사용하고, 계정이나 개인정보는 필요 없어요.</p>
           </div>
         </div>
         <div class="gl-error" id="glError">3D 그래픽을 불러오지 못했어요.<br />브라우저를 새로고침해 다시 시도해 주세요.</div>
@@ -951,7 +970,7 @@
 
       <p class="hint">
         <b>← →</b> 이동 · <b>↑ ↓</b> 사이드스텝(깊이 이동) · <b>J</b> 약공격 · <b>K</b> 강공격 · <b>L</b> 막기(누르고 있기) · <b>U</b> 필살기 · 디펜스: <b>Shift</b> 대시 회피 · <b>E</b> 어시스트<br />
-        캐릭터마다 기본공격·강공격·필살기가 달라요. 사이드스텝으로 직선 공격을 흘려보내고, 띄워 올려 저글 콤보를 노리세요!
+        캐릭터마다 기본공격·강공격·필살기가 달라요. 사이드스텝으로 직선 공격을 흘려보내고, 띄워 올려 저글 콤보를 노리세요!<br />디펜스 협동은 최대 8명 — 각자 유닛 하나를 조종하고, 소환·조합·자원은 부대 전체가 공유해요.
       </p>
     </main>
 
@@ -2961,7 +2980,7 @@
         }
         function localFighter() {
           if (mode === "defense" && defenseHero) return defenseHero;
-          return fighters[localSlot];
+          return fighters[localSlot] || fighters[0];
         }
         function activeFighters() {
           if (mode === "defense" && defense) return defense.squad;
@@ -3527,7 +3546,7 @@
           overlayWord.classList.add("pop");
           overlayWord.style.opacity = "1";
           if (holdMs) setTimeout(function () { overlayWord.style.opacity = "0"; }, holdMs);
-          if (!fromNet && mode === "online" && isHost) netBroadcast({ t: "announce", word: word, hold: holdMs || 0 });
+          if (!fromNet && isHost && (mode === "online" || (mode === "defense" && defCoop))) netBroadcast({ t: "announce", word: word, hold: holdMs || 0 });
         }
         function projectToArena(x, y, z) {
           var v = new THREE.Vector3(x, y, z).project(camera);
@@ -3541,6 +3560,9 @@
           el.style.top = clamp(pos.top, 8, 88) + "%";
           arena.appendChild(el);
           setTimeout(function () { el.remove(); }, 850);
+          if (defCoop && isHost && mode === "defense" && defFxQueue.length < 90) {
+            defFxQueue.push({ k: "float", text: text, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), cls: cls });
+          }
         }
         function teamHp(team) {
           var s = 0;
@@ -3762,7 +3784,7 @@
         }
 
         function endMatch(winningTeam, timeUp) {
-          if (phase === "over") return;
+          if (phase === "over" || mode === "defense") return;
           phase = "over"; phaseT = 0;
           var myTeam = localFighter().team;
           var iWon = winningTeam === myTeam;
@@ -4076,7 +4098,20 @@
         }
         function localSidestep(dir) {
           if (mode === "defense") {
-            var hf = defenseHero;
+            if (defCoop && !isHost) {
+              sendDefRequest({ t: "defAction", name: "sidestep", dir: dir });
+              var ownS = playerUnitByIdx(defCoop.myIdx);
+              if (ownS && !ownS.eliminated &&
+                  (ownS.state === "idle" || ownS.state === "walk" || ownS.state === "block")) {
+                ownS.stepDir = dir;
+                ownS.blocking = false;
+                setState(ownS, "sidestep", 0.34);
+                ownS.dashVz = (ownS.dashVz || 0) + dir * 3.6 * (defense ? (defense.speed || 1) : 1);
+                SFX.swing();
+              }
+              return;
+            }
+            var hf = defCoop ? playerUnitByIdx(defCoop.myIdx) : defenseHero;
             if (hf && !hf.eliminated && (hf.state === "idle" || hf.state === "walk" || hf.state === "block")) {
               hf.stepDir = dir;
               hf.blocking = false;
@@ -4091,7 +4126,24 @@
         }
         function localAction(moveName) {
           if (mode === "defense") {
-            if (defenseHero) defenseStartAttack(defenseHero, moveName);
+            if (defCoop && !isHost) {
+              var ownA = playerUnitByIdx(defCoop.myIdx);
+              if (!ownA || ownA.eliminated) {
+                statusEl.textContent = "관전 중이에요 — 새 유닛이 생기면 조종할 수 있어요.";
+                return;
+              }
+              if (moveName === "special" && ownA.gauge < 100) {
+                statusEl.textContent = "게이지가 가득 차야 " +
+                  CHARS[ownA.kind].labels.special + "을(를) 쓸 수 있어요!";
+                return;
+              }
+              sendDefRequest({ t: "defAction", name: moveName });
+              predictAttack(moveName);
+              return;
+            }
+            var myUnit = defCoop ? playerUnitByIdx(defCoop.myIdx) : defenseHero;
+            if (myUnit) defenseStartAttack(myUnit, moveName);
+            else if (defCoop) statusEl.textContent = "관전 중이에요 — 태그 버튼으로 아군을 조종하세요.";
             return;
           }
           if (mode === "online" && !isHost) {
@@ -4165,6 +4217,10 @@
         bindHold("specialBtn", function () { localAction("special"); });
         $("againBtn").addEventListener("click", function () {
           ensureAudio();
+          if (mode === "defense" && defCoop) {
+            if (isHost) startCoopDefense();
+            return;
+          }
           if (mode === "defense" && defense) { startDefense(defense.heroKind); return; }
           if (mode === "online" && !isHost) { returnToLobby(false); return; }
           if (mode === "online" && isHost) netBroadcast({ t: "start", kinds: fighters.map(function (f) { return f.kind; }) });
@@ -4172,6 +4228,16 @@
         });
         $("toLobbyBtn").addEventListener("click", function () {
           ensureAudio();
+          if (mode === "defense" && defCoop) {
+            if (isHost) returnToCoopLobby(true);
+            else {
+              leaveOnline(true);
+              setupMenuPreview();
+              resetLobbyUI();
+              lobbyStatus("협동 방에서 나왔어요. 새 방을 만들거나 다른 코드로 참가해 보세요.");
+            }
+            return;
+          }
           if (mode === "online") returnToLobby(true);
           else setupMenuPreview();
         });
@@ -4217,6 +4283,8 @@
           if (e.code === "KeyE" && mode === "defense") { e.preventDefault(); callAssist(); return; }
           if (e.code === "KeyQ" && mode === "defense" && defense) {
             e.preventDefault();
+            if (defCoop && !isHost) { sendDefRequest({ t: "defTagNext" }); return; }
+            if (defCoop) { tagNextFor(defCoop.myIdx); return; }
             var aliveQ = defense.squad.filter(function (u) { return !u.eliminated; });
             if (aliveQ.length >= 2) tagTo(aliveQ[(aliveQ.indexOf(defenseHero) + 1) % aliveQ.length]);
             return;
@@ -4338,6 +4406,10 @@
            movement prediction for their own fighter.
            ============================================================ */
         var peer = null, hostConn = null, roomCode = "";
+        var roomType = null;      /* null | "versus" | "defense" */
+        var defCoop = null;       /* defense co-op room state (host+clients) */
+        var defFxQueue = [];      /* host -> clients defense effect events */
+        var defSnapTimer = 0, defInputTimer = 0;
         var conns = {};           /* host: slot -> DataConnection */
         var remoteInputs = {};    /* host: slot -> {moveX,moveZ,block,seq} */
         var netSeq = 0, snapTimer = 0, inputTimer = 0, joinTimer = null;
@@ -4407,6 +4479,7 @@
           var startBtn = $("startBtn");
           if (mode === "online" && isHost) {
             startBtn.style.display = "";
+            startBtn.textContent = "경기 시작!";
             startBtn.disabled = !allReady;
             lobbyStatus(allReady
               ? "모두 준비됐어요! 경기 시작을 눌러주세요. (빈 자리는 봇이 채워요)"
@@ -4419,24 +4492,102 @@
           readyBtn.textContent = myReady ? "준비 취소" : "준비 완료";
           readyBtn.classList.toggle("ready-on", myReady);
         }
+        function renderCoopSlots() {
+          if (!defCoop) return;
+          var host = $("coopSlots");
+          host.innerHTML = "";
+          var connected = defCoop.players.filter(function (p) { return p && p.connected; });
+          $("coopCount").textContent = connected.length + "/" + DEF_MAX_PLAYERS + "명";
+          for (var i = 0; i < DEF_MAX_PLAYERS; i++) {
+            var p = defCoop.players[i];
+            var row = document.createElement("div");
+            row.className = "slot" + (p && p.connected ? "" : " empty");
+            var left = document.createElement("span");
+            var dot = document.createElement("span");
+            dot.className = "dot";
+            dot.style.background = DEF_PLAYER_CSS[i];
+            left.appendChild(dot);
+            var charEl = document.createElement("span");
+            charEl.className = "char";
+            charEl.textContent = p && p.connected ? CHARS[p.kind].name : "빈 자리";
+            var who = document.createElement("span");
+            who.className = "who";
+            who.textContent = p && p.connected
+              ? (p.nick || "플레이어") + (i === 0 ? " · 방장" : "")
+              : "친구를 초대하세요";
+            left.appendChild(charEl); left.appendChild(who);
+            var badge = document.createElement("span");
+            badge.className = "badge";
+            if (p && p.connected && i === defCoop.myIdx) {
+              badge.classList.add("you"); badge.textContent = "나";
+            } else if (p && p.connected && p.ready) {
+              badge.classList.add("ready"); badge.textContent = "준비됨";
+            } else if (p && p.connected) {
+              badge.textContent = "대기 중";
+            } else {
+              badge.textContent = "초대 가능";
+            }
+            row.appendChild(left); row.appendChild(badge);
+            host.appendChild(row);
+          }
+          var me = defCoop.players[defCoop.myIdx];
+          if (me) $("pickBtn").textContent = "시작 캐릭터: " + CHARS[me.kind].name + " 변경";
+          var readyBtn = $("readyBtn");
+          readyBtn.textContent = myReady ? "준비 취소" : "준비 완료";
+          readyBtn.classList.toggle("ready-on", myReady);
+          var startBtn = $("startBtn");
+          var allReady = connected.length > 0 &&
+            connected.every(function (p) { return p.ready; });
+          if (isHost) {
+            startBtn.style.display = "";
+            startBtn.textContent = "디펜스 시작! (" + connected.length + "명)";
+            startBtn.disabled = !allReady;
+            lobbyStatus(allReady
+              ? connected.length + "명 준비 완료! 디펜스 시작을 눌러주세요. (최대 " + DEF_MAX_PLAYERS + "명, 빈 자리는 AI 아군이 채워요)"
+              : "친구들이 준비 완료를 누르면 시작할 수 있어요. 코드를 공유해 최대 " + DEF_MAX_PLAYERS + "명까지 초대하세요.");
+          } else {
+            startBtn.style.display = "none";
+          }
+        }
+        function applyCoopLobby(players) {
+          if (!defCoop) return;
+          defCoop.players = players;
+          var me = players[defCoop.myIdx];
+          if (me) myReady = !!me.ready;
+          renderCoopSlots();
+        }
         function showLobbyRoom() {
-          $("slotsBox").style.display = "";
+          var coop = roomType === "defense";
+          $("slotsBox").style.display = coop ? "none" : "";
+          $("coopSlotsBox").style.display = coop ? "" : "none";
           $("lobbyActions").style.display = "";
           $("modeRow").style.display = "none";
           $("joinRow").style.display = "none";
           $("roomCodeBox").classList.toggle("show", isHost && !!roomCode);
           if (roomCode) $("roomCode").textContent = roomCode;
-          renderSlots();
+          $("lobbyTitle").textContent = coop ? "랜덤 디펜스 협동" : "밀짚모자 격투장";
+          $("lobbySub").textContent = coop
+            ? "최대 8명이 한 부대를 같이 키워요 — 각자 유닛 하나를 조종하고 소환·조합·자원은 공유!"
+            : "원피스 주요 캐릭터 50명 — 싱글·2대2·온라인 대전부터 최대 8명 협동 디펜스까지!";
+          $("lobbyFine").innerHTML = coop
+            ? "방장이 게임을 진행해요. 방장이 나가면 게임이 종료돼요. 게임 중에도 빈 자리가 있으면 코드로 합류할 수 있어요.<br />닉네임만 사용하고, 계정이나 개인정보는 필요 없어요."
+            : "방장이 경기를 진행해요. 방장이 나가면 경기가 종료돼요.<br />닉네임만 사용하고, 계정이나 개인정보는 필요 없어요.";
+          if (coop) renderCoopSlots();
+          else renderSlots();
         }
         function resetLobbyUI() {
           $("slotsBox").style.display = "none";
+          $("coopSlotsBox").style.display = "none";
           $("lobbyActions").style.display = "none";
           $("modeRow").style.display = "";
           $("joinRow").style.display = "";
           $("roomCodeBox").classList.remove("show");
           $("createBtn").disabled = false;
+          $("defenseCoopBtn").disabled = false;
           $("joinBtn").disabled = false;
-          lobbyStatus("혼자 연습하거나, 방을 만들어 친구 3명까지 초대할 수 있어요. 빈 자리는 봇이 채워요.");
+          $("lobbyTitle").textContent = "밀짚모자 격투장";
+          $("lobbySub").textContent = "원피스 주요 캐릭터 50명 — 싱글·2대2·온라인 대전부터 최대 8명 협동 디펜스까지!";
+          lobbyStatus("혼자 연습하거나, 대전 방(최대 4명)·디펜스 협동 방(최대 8명)을 만들어 친구를 초대할 수 있어요.");
         }
         function netBroadcast(msg) {
           Object.keys(conns).forEach(function (slot) {
@@ -4519,41 +4670,55 @@
         function peerUnavailable() {
           return typeof Peer === "undefined";
         }
-        function createRoom() {
+        function createRoom(type) {
           ensureAudio();
           if (peerUnavailable()) {
             lobbyStatus("온라인 연결 모듈을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요. (봇과 2대2는 바로 할 수 있어요)", true);
             return;
           }
           leaveOnline(false);
+          roomType = type === "defense" ? "defense" : "versus";
           mode = "online"; isHost = true; localSlot = 0; myReady = true;
-          fighters.forEach(function (f) {
-            f.controller = f.slot === 0 ? "local" : "ai";
-            f.nick = f.slot === 0 ? myNick() : "";
-            f.ready = f.slot === 0;
-          });
+          if (roomType === "defense") {
+            var myKind = DEF_TIER[fighters[0].kind] === 0 ? fighters[0].kind : "luffy";
+            defCoop = { players: [], myIdx: 0, started: false };
+            for (var i = 0; i < DEF_MAX_PLAYERS; i++) defCoop.players.push(null);
+            defCoop.players[0] = { idx: 0, nick: myNick(), kind: myKind, ready: true,
+              connected: true, unitId: null, assistCd: 0, tagCd: 0 };
+          } else {
+            fighters.forEach(function (f) {
+              f.controller = f.slot === 0 ? "local" : "ai";
+              f.nick = f.slot === 0 ? myNick() : "";
+              f.ready = f.slot === 0;
+            });
+          }
           roomCode = makeRoomCode();
           $("createBtn").disabled = true;
+          $("defenseCoopBtn").disabled = true;
           lobbyStatus("방을 만드는 중이에요…");
           peer = new Peer(PEER_PREFIX + roomCode.toLowerCase());
           peer.on("open", function () {
             showLobbyRoom();
-            lobbyStatus("방이 열렸어요! 코드 " + roomCode + " 를 친구에게 알려주세요. 혼자서도 시작하면 봇이 채워줘요.");
+            lobbyStatus(roomType === "defense"
+              ? "협동 디펜스 방이 열렸어요! 코드 " + roomCode + " 를 친구에게 알려주세요. 최대 " + DEF_MAX_PLAYERS + "명까지 함께할 수 있어요."
+              : "방이 열렸어요! 코드 " + roomCode + " 를 친구에게 알려주세요. 혼자서도 시작하면 봇이 채워줘요.");
             updateControlLabels(); updateHUD();
           });
           peer.on("connection", function (conn) { hostAccept(conn); });
           peer.on("error", function (err) {
-            if (err && err.type === "unavailable-id") { createRoom(); return; }
+            if (err && err.type === "unavailable-id") { createRoom(roomType); return; }
             lobbyStatus("방 만들기에 실패했어요 (" + (err && err.type ? err.type : "연결 오류") + "). 잠시 후 다시 시도해 주세요.", true);
             $("createBtn").disabled = false;
+            $("defenseCoopBtn").disabled = false;
           });
           peer.on("disconnected", function () { if (peer && !peer.destroyed) peer.reconnect(); });
         }
         function hostAccept(conn) {
           conn.on("open", function () {
+            if (roomType === "defense" && defCoop) { hostAcceptCoop(conn); return; }
             var free = fighters.find(function (f) { return f.controller === "ai"; });
             if (!free) {
-              try { conn.send({ t: "full" }); } catch (e) {}
+              try { conn.send({ t: "full", max: 4 }); } catch (e) {}
               setTimeout(function () { conn.close(); }, 300);
               return;
             }
@@ -4563,7 +4728,7 @@
             free.controller = "remote";
             free.nick = ((conn.metadata && conn.metadata.nick) || "게스트").slice(0, 10);
             free.ready = false;
-            conn.send({ t: "welcome", slot: slot, lobby: lobbyState(), inMatch: phase === "fight" || phase === "intro" });
+            conn.send({ t: "welcome", roomType: "versus", slot: slot, lobby: lobbyState(), inMatch: phase === "fight" || phase === "intro" });
             netBroadcast({ t: "lobby", lobby: lobbyState() });
             renderSlots(); updateHUD();
             statusEl.textContent = free.nick + "님이 " + free.name + "(으)로 참가했어요!";
@@ -4573,8 +4738,145 @@
             conn.on("error", function () { hostDrop(slot); });
           });
         }
+        function hostAcceptCoop(conn) {
+          var idx = -1;
+          for (var i = 1; i < DEF_MAX_PLAYERS; i++) {
+            if (!defCoop.players[i] || !defCoop.players[i].connected) { idx = i; break; }
+          }
+          if (idx < 0) {
+            try { conn.send({ t: "full", max: DEF_MAX_PLAYERS }); } catch (e) {}
+            setTimeout(function () { conn.close(); }, 300);
+            return;
+          }
+          var nick = ((conn.metadata && conn.metadata.nick) || "게스트").slice(0, 10);
+          var usedKinds = defCoop.players.filter(function (p) { return p && p.connected; })
+            .map(function (p) { return p.kind; });
+          var inGame = !!(defCoop.started && defense && mode === "defense");
+          defCoop.players[idx] = { idx: idx, nick: nick,
+            kind: randomSummonKind(usedKinds), ready: inGame, connected: true,
+            unitId: null, assistCd: 0, tagCd: 0 };
+          conns[idx] = conn;
+          remoteInputs[idx] = { moveX: 0, moveZ: 0, block: false };
+          conn.on("data", function (msg) { hostOnData(idx, msg); });
+          conn.on("close", function () { hostDrop(idx); });
+          conn.on("error", function () { hostDrop(idx); });
+          try {
+            conn.send({ t: "welcome", roomType: "defense", idx: idx,
+              players: coopPlayersState(), started: inGame, autoCombineOn: autoCombineOn });
+          } catch (e) {}
+          if (inGame) {
+            /* late join: hand them an AI ally to control right away */
+            assignUnitlessPlayers(null);
+            try {
+              conn.send({ t: "defStart", players: coopPlayersState(), autoCombineOn: autoCombineOn });
+            } catch (e) {}
+            sendDefenseSnapshotTo(conn);
+            if (defense.phase === "over") {
+              try {
+                conn.send({ t: "defOver", won: !!defense.overWon, text: defense.overText || "" });
+              } catch (e) {}
+            }
+            statusEl.textContent = nick + "님이 협동 디펜스에 합류했어요!";
+            netBroadcast({ t: "status", text: statusEl.textContent });
+          } else {
+            netBroadcast({ t: "defLobby", players: coopPlayersState() });
+            renderCoopSlots();
+            statusEl.textContent = nick + "님이 협동 부대에 참가했어요! (" +
+              defCoop.players.filter(function (p) { return p && p.connected; }).length +
+              "/" + DEF_MAX_PLAYERS + "명)";
+          }
+        }
+        function hostOnDefData(idx, msg) {
+          var p = defCoop.players[idx];
+          if (!p) return;
+          if (msg.t === "defPick") {
+            if (msg.kind && DEF_TIER[msg.kind] === 0 && !defCoop.started) {
+              p.kind = msg.kind;
+              p.ready = false;
+              netBroadcast({ t: "defLobby", players: coopPlayersState() });
+              renderCoopSlots();
+            }
+          } else if (msg.t === "defReady") {
+            p.ready = !!msg.ready;
+            netBroadcast({ t: "defLobby", players: coopPlayersState() });
+            renderCoopSlots();
+          } else if (msg.t === "defInput") {
+            remoteInputs[idx] = {
+              moveX: clamp(+msg.moveX || 0, -1, 1),
+              moveZ: clamp(+msg.moveZ || 0, -1, 1),
+              block: !!msg.block
+            };
+          } else if (!defense || mode !== "defense") {
+            return;
+          } else if (msg.t === "defAction") {
+            var u = playerUnitByIdx(idx);
+            if (!u) return;
+            if (msg.name === "sidestep") doDefSidestep(u, msg.dir < 0 ? -1 : 1);
+            else if (msg.name === "punch" || msg.name === "kick" || msg.name === "special") {
+              defenseStartAttack(u, msg.name);
+            }
+          } else if (msg.t === "defDash") {
+            dashUnit(playerUnitByIdx(idx));
+          } else if (msg.t === "defAssist") {
+            callAssist(idx);
+          } else if (msg.t === "defTag") {
+            var next = defense.squad.find(function (u) { return u.slot === msg.unitId; });
+            if (next) tagTo(next, false, idx);
+          } else if (msg.t === "defTagNext") {
+            tagNextFor(idx);
+          } else if (msg.t === "defSummon") {
+            summonUnit(idx);
+          } else if (msg.t === "defCombine") {
+            var recipe = availableRecipes().find(function (r) {
+              return r.result === msg.result && r.tier === msg.tier &&
+                !!r.generic === !!msg.generic &&
+                r.mats.length === (msg.mats || []).length &&
+                r.mats.every(function (m, mi) {
+                  var mm = msg.mats[mi];
+                  return mm && m.kind === mm[0] && m.tier === mm[1] && m.count === mm[2];
+                });
+            });
+            if (recipe) {
+              statusEl.textContent = p.nick + "님이 조합해요!";
+              combineRecipe(recipe);
+            } else {
+              defStatusFor(idx, "조합 재료가 바뀌었어요. 조합 패널을 다시 확인해 주세요.");
+            }
+          } else if (msg.t === "defAuto") {
+            setAutoCombine(!!msg.on);
+            statusEl.textContent = p.nick + "님이 자동조합을 " + (autoCombineOn ? "켰어요." : "껐어요.");
+          } else if (msg.t === "defNext") {
+            if (defense.phase === "prep") {
+              statusEl.textContent = p.nick + "님이 다음 라운드를 시작해요!";
+              startDefenseRound(defense.round + 1);
+            }
+          } else if (msg.t === "defSpeed") {
+            defense.speed = defense.speed === 1 ? 2 : 1;
+            statusEl.textContent = p.nick + "님이 속도를 x" + defense.speed + "로 바꿨어요.";
+            updateDefenseHUD();
+          } else if (msg.t === "defPause") {
+            defense.paused = !defense.paused;
+            statusEl.textContent = p.nick + "님이 " +
+              (defense.paused ? "일시정지했어요." : "계속 진행해요.");
+            updateDefenseHUD();
+          }
+        }
+        function tagNextFor(idx) {
+          if (!defense) return;
+          var cur = playerUnitByIdx(idx);
+          var cands = defense.squad.filter(function (u) {
+            return !u.eliminated && u.ctrl < 0;
+          });
+          if (!cands.length) {
+            var msg = "태그할 수 있는 아군이 없어요! (다른 플레이어가 조종 중이거나 전원 쓰러짐)";
+            if (defCoop) defStatusFor(idx, msg); else statusEl.textContent = msg;
+            return;
+          }
+          tagTo(cands[0], false, idx);
+        }
         function hostOnData(slot, msg) {
           if (!msg || typeof msg !== "object") return;
+          if (roomType === "defense" && defCoop) { hostOnDefData(slot, msg); return; }
           var f = fighters[slot];
           if (msg.t === "pick") {
             if (msg.kind && CHARS[msg.kind]) {
@@ -4602,6 +4904,27 @@
           if (!conns[slot]) return;
           delete conns[slot];
           delete remoteInputs[slot];
+          if (roomType === "defense" && defCoop) {
+            var p = defCoop.players[slot];
+            var nickD = p ? p.nick : "플레이어";
+            var unit = playerUnitByIdx(slot);
+            if (unit) {
+              unit.ctrl = -1;
+              unit.moveX = 0; unit.moveZ = 0; unit.blocking = false;
+              updatePlayerRing(unit);
+            }
+            defCoop.players[slot] = null;
+            if (defCoop.started && defense && mode === "defense") {
+              statusEl.textContent = nickD + "님이 나갔어요. 그 유닛은 AI가 이어서 조종해요.";
+              netBroadcast({ t: "status", text: statusEl.textContent });
+              renderSquadBar();
+            } else {
+              netBroadcast({ t: "defLobby", players: coopPlayersState() });
+              renderCoopSlots();
+              statusEl.textContent = nickD + "님이 부대에서 나갔어요.";
+            }
+            return;
+          }
           var f = fighters[slot];
           var nick = f.nick;
           f.controller = "ai"; f.nick = ""; f.ready = false;
@@ -4640,7 +4963,7 @@
             }, 14000);
             hostConn.on("data", clientOnData);
             hostConn.on("close", function () {
-              if (mode === "online" && !isHost) {
+              if (!isHost && (mode === "online" || mode === "defense")) {
                 lobbyStatus("방장과의 연결이 끊겼어요. 방장이 나갔거나 네트워크 문제일 수 있어요.", true);
                 statusEl.textContent = "방장과의 연결이 끊겨 경기가 종료됐어요.";
                 leaveOnline(false);
@@ -4667,8 +4990,26 @@
         }
         function clientOnData(msg) {
           if (!msg || typeof msg !== "object") return;
-          if (msg.t === "welcome") {
+          if (msg.t === "welcome" && msg.roomType === "defense") {
             if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
+            roomType = "defense";
+            mode = "online"; isHost = false;
+            defCoop = { players: msg.players, myIdx: msg.idx, started: !!msg.started };
+            localSlot = msg.idx;
+            var meW = msg.players[msg.idx];
+            myReady = !!(meW && meW.ready);
+            if (typeof msg.autoCombineOn === "boolean") {
+              autoCombineOn = msg.autoCombineOn;
+              syncAutoCombineButtons();
+            }
+            showLobbyRoom();
+            lobbyStatus(msg.started
+              ? "진행 중인 협동 디펜스에 합류해요!"
+              : "협동 부대에 참가했어요! 시작 캐릭터를 고른 뒤 준비 완료를 눌러주세요.");
+            updateHUD();
+          } else if (msg.t === "welcome") {
+            if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
+            roomType = "versus";
             localSlot = msg.slot;
             applyLobbyState(msg.lobby);
             fighters[localSlot].controller = "local";
@@ -4680,9 +5021,10 @@
               statusEl.textContent = "진행 중인 경기에 합류했어요!";
             }
           } else if (msg.t === "full") {
-            lobbyStatus("방이 가득 찼어요 (최대 4명). 다른 방을 이용해 주세요.", true);
+            var maxP = msg.max || 4;
+            lobbyStatus("방이 가득 찼어요 (최대 " + maxP + "명). 다른 방을 이용해 주세요.", true);
             leaveOnline(false); resetLobbyUI();
-            lobbyStatus("방이 가득 찼어요 (최대 4명).", true);
+            lobbyStatus("방이 가득 찼어요 (최대 " + maxP + "명).", true);
           } else if (msg.t === "lobby") {
             applyLobbyState(msg.lobby);
             if (fighters[localSlot]) fighters[localSlot].controller = "local";
@@ -4705,6 +5047,16 @@
             if (phase !== "over") endMatch(msg.team, msg.timeUp);
           } else if (msg.t === "toLobby") {
             returnToLobby(false);
+          } else if (msg.t === "defLobby") {
+            if (defCoop && mode === "online") applyCoopLobby(msg.players);
+          } else if (msg.t === "defStart") {
+            if (defCoop) startCoopDefenseClient(msg);
+          } else if (msg.t === "defSnap") {
+            applyDefenseSnapshot(msg);
+          } else if (msg.t === "defOver") {
+            if (defCoop) endDefense(!!msg.won, msg.text || "", true);
+          } else if (msg.t === "defToLobby") {
+            if (defCoop) returnToCoopLobby(false);
           }
         }
         function returnToLobby(broadcast) {
@@ -4731,6 +5083,41 @@
             resetLobbyUI();
           }
         }
+        function restoreMenuFighters() {
+          fighters.forEach(function (f) {
+            f.J.root.visible = true;
+            f.x = SPAWNS[f.slot].x; f.z = SPAWNS[f.slot].z; f.y = 0;
+            f.hp = f.maxHp; f.gauge = 0; f.eliminated = false; f.blocking = false;
+            f.move = null; f.pose = null; f.slowT = 0;
+            setState(f, "idle", 0);
+          });
+          overlayWord.style.opacity = "0";
+        }
+        function returnToCoopLobby(broadcast) {
+          if (!defCoop) return;
+          if (isHost && broadcast) netBroadcast({ t: "defToLobby" });
+          cleanupDefense();
+          mode = "online";
+          phase = "menu";
+          defCoop.started = false;
+          defCoop.players.forEach(function (p, i) {
+            if (!p) return;
+            p.unitId = null; p.assistCd = 0; p.tagCd = 0;
+            p.ready = i === defCoop.myIdx ? isHost : (isHost ? false : p.ready);
+          });
+          myReady = isHost;
+          restoreMenuFighters();
+          $("result").classList.remove("show");
+          showLobbyRoom();
+          $("lobby").classList.add("show");
+          if (isHost) {
+            netBroadcast({ t: "defLobby", players: coopPlayersState() });
+            renderCoopSlots();
+          } else {
+            lobbyStatus("협동 로비로 돌아왔어요. 준비 완료를 누르고 방장의 시작을 기다려주세요.");
+          }
+          updateHUD();
+        }
         function leaveOnline(notify) {
           if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
           Object.keys(conns).forEach(function (slot) {
@@ -4740,8 +5127,11 @@
           if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
           if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
           roomCode = "";
+          roomType = null;
+          defCoop = null;
+          defFxQueue = [];
           isHost = true;
-          if (mode === "online") mode = "menu";
+          if (mode === "online" || mode === "defense") mode = "menu";
         }
         function applyRemoteInputs() {
           Object.keys(remoteInputs).forEach(function (slot) {
@@ -4796,7 +5186,164 @@
         var DEF_FIELD_MAX = 6, DEF_ENEMY_CAP = 40, DEF_ENEMY_LIMIT = 30, DEF_MAX_ROUND = 6;
         var DEF_BOUND_X = 6.3, DEF_BOUND_Z = 2.45, DEF_BASE_X = -6.55, DEF_GATE_X = 6.9;
         var defense = null; /* active defense state or null */
-        var defenseHero = null;
+        var defenseHero = null; /* local player's unit (spectate target if none) */
+        /* ---------- defense co-op (up to 8 players, host-authoritative) ----------
+           Each connected player directly controls one squad unit (unit.ctrl =
+           player index, -1 = AI ally). Squad, economy, summon/combine and the
+           boss are shared. Host simulates; clients send inputs/actions and
+           render compact snapshots. Single-player defense is unchanged:
+           defCoop stays null and defenseHero is the one hero. */
+        var DEF_MAX_PLAYERS = 8;
+        var DEF_PLAYER_COLORS = [0xffd23f, 0x4ec9ff, 0xff5a8a, 0x7dff6a,
+                                 0xc9a0ff, 0xff9a3d, 0x4effd2, 0xf2f5ff];
+        var DEF_PLAYER_CSS = ["#ffd23f", "#4ec9ff", "#ff5a8a", "#7dff6a",
+                              "#c9a0ff", "#ff9a3d", "#4effd2", "#f2f5ff"];
+        function isPlayerUnit(u) {
+          if (!u) return false;
+          return defCoop ? u.ctrl >= 0 : u === defenseHero;
+        }
+        function coopN() { return defense && defense.coopN ? defense.coopN : 1; }
+        function coopConnected() {
+          if (!defCoop) return 1;
+          return Math.max(1, defCoop.players.filter(function (pl) {
+            return pl && pl.connected;
+          }).length);
+        }
+        function coopEnemyHpMul() { return 1 + 0.42 * (coopN() - 1); }
+        function coopBossHpMul() { return 1 + 0.58 * (coopN() - 1); }
+        function defFieldMax() { return defense && defense.fieldMax ? defense.fieldMax : DEF_FIELD_MAX; }
+        function defEnemyLimit() { return defense && defense.enemyLimit ? defense.enemyLimit : DEF_ENEMY_LIMIT; }
+        function playerUnitByIdx(idx) {
+          if (!defCoop || !defense || !defCoop.players[idx]) return null;
+          var id = defCoop.players[idx].unitId;
+          if (id == null) return null;
+          for (var i = 0; i < defense.squad.length; i++) {
+            if (defense.squad[i].slot === id) return defense.squad[i];
+          }
+          return null;
+        }
+        function updatePlayerRing(u) {
+          if (!u || !u.J) return;
+          if (u.ctrl >= 0) {
+            if (!u.playerRing) {
+              u.playerRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.64, 0.045, 8, 30),
+                new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
+              u.playerRing.rotation.x = Math.PI / 2;
+              u.playerRing.position.y = 0.06;
+              u.J.root.add(u.playerRing);
+            }
+            u.playerRing.material.color.setHex(DEF_PLAYER_COLORS[u.ctrl % DEF_MAX_PLAYERS]);
+            u.playerRing.visible = true;
+          } else if (u.playerRing) u.playerRing.visible = false;
+        }
+        function syncLocalHero() {
+          if (!defCoop) return;
+          var u = playerUnitByIdx(defCoop.myIdx);
+          if (!u && defense && defense.squad.length) u = strongestUnit();
+          if (u !== defenseHero) {
+            defenseHero = u;
+            if (u) updateControlLabels();
+          }
+          renderSquadBar();
+          updateDefenseHUD();
+        }
+        function setPlayerUnit(idx, unit) {
+          if (!defCoop || !defCoop.players[idx]) return;
+          var p = defCoop.players[idx];
+          var old = playerUnitByIdx(idx);
+          if (old && old !== unit && old.ctrl === idx) {
+            old.ctrl = -1; updatePlayerRing(old);
+          }
+          if (unit) {
+            if (unit.ctrl >= 0 && unit.ctrl !== idx && defCoop.players[unit.ctrl]) {
+              defCoop.players[unit.ctrl].unitId = null;
+            }
+            unit.ctrl = idx;
+            p.unitId = unit.slot;
+            if (defense && defense.phase === "duel" && unit.J) {
+              unit.J.baseScale = unit.J.origBaseScale;
+            }
+            updatePlayerRing(unit);
+          } else {
+            p.unitId = null;
+          }
+          if (idx === defCoop.myIdx) syncLocalHero();
+        }
+        function strongestUncontrolled(aliveOnly) {
+          if (!defense) return null;
+          var best = null;
+          defense.squad.forEach(function (u) {
+            if (u.ctrl >= 0) return;
+            if (aliveOnly && u.eliminated) return;
+            if (!best || u.tier > best.tier || (u.tier === best.tier && u.hp > best.hp)) best = u;
+          });
+          return best;
+        }
+        /* Give every connected player without a unit one to control
+           (new summon/combine result first, else strongest AI ally). */
+        function assignUnitlessPlayers(preferUnit) {
+          if (!defCoop || !defense || !isHost) return;
+          defCoop.players.forEach(function (p, idx) {
+            if (!p || !p.connected) return;
+            if (p.unitId != null && playerUnitByIdx(idx)) return;
+            p.unitId = null;
+            var u = null;
+            if (preferUnit && preferUnit.ctrl < 0 &&
+                defense.squad.indexOf(preferUnit) >= 0 && !preferUnit.eliminated) {
+              u = preferUnit;
+            } else {
+              u = strongestUncontrolled(true) || strongestUncontrolled(false);
+            }
+            if (u) {
+              setPlayerUnit(idx, u);
+              defStatusFor(idx, u.name + "(을)를 조종해요!");
+              if (idx !== defCoop.myIdx) {
+                statusEl.textContent = p.nick + "님이 " + u.name + "(을)를 조종해요.";
+              }
+            }
+          });
+        }
+        function pushDefFx(ev) {
+          if (defCoop && isHost && defFxQueue.length < 90) defFxQueue.push(ev);
+        }
+        function defStatusFor(idx, text) {
+          if (!defCoop || idx === defCoop.myIdx) {
+            statusEl.textContent = text;
+            lastSentStatus = text; /* personal message: don't sync to others */
+            return;
+          }
+          var c = conns[idx];
+          if (c && c.open) { try { c.send({ t: "status", text: text }); } catch (e) {} }
+        }
+        var playerPlateEls = [];
+        function updatePlayerPlates() {
+          var host = $("playerPlates");
+          if (!host) return;
+          var list = [];
+          if (defCoop && defense && mode === "defense") {
+            defense.squad.forEach(function (u) {
+              if (u.ctrl >= 0 && u.ctrl !== defCoop.myIdx && !u.eliminated) list.push(u);
+            });
+          }
+          while (playerPlateEls.length < list.length) {
+            var el = document.createElement("div");
+            el.className = "player-plate";
+            host.appendChild(el);
+            playerPlateEls.push(el);
+          }
+          playerPlateEls.forEach(function (el, i) {
+            var u = list[i];
+            if (!u) { el.style.display = "none"; return; }
+            var pp = projectToArena(u.x, 2.5, u.z);
+            el.style.display = "";
+            el.style.left = clamp(pp.left, 8, 92) + "%";
+            el.style.top = clamp(pp.top, 6, 92) + "%";
+            el.style.color = DEF_PLAYER_CSS[u.ctrl % DEF_MAX_PLAYERS];
+            var p = defCoop.players[u.ctrl];
+            el.textContent = "▼ " + ((p && p.nick) || "플레이어") + " · " + u.name;
+          });
+        }
         /* Auto-combine: ON by default; whenever a combination becomes
            possible (summon, boss/round rewards, chain results) it runs
            by itself with smart priority + material reservation. The
@@ -4888,7 +5435,8 @@
             blocking: false, walkDir: 1, stepDir: 0, moveX: 0, moveZ: 0,
             juggle: 0, bounces: 0, slowT: 0, pose: null,
             atkCd: rand(0.2, 0.7), skillCd: rand(1.5, 3), tierMul: tierMul, net: null,
-            dashCd: 0, dashT: 0, dashAge: 9, iframes: 0, counterT: 0, assistState: null
+            dashCd: 0, dashT: 0, dashAge: 9, iframes: 0, counterT: 0, assistState: null,
+            ctrl: -1, playerRing: null, netX: x, netZ: z, netY: 0, netFacing: Math.PI / 2
           };
         }
         function disposeDefenseUnit(u) { disposeFighterModel(u.J); }
@@ -5030,7 +5578,7 @@
           var J = buildFighter(bossKind, false);
           J.baseScale = J.baseScale * spec.scale;
           J.root.scale.setScalar(J.baseScale);
-          var bossHp = Math.round(spec.hp * defenseDiffMul());
+          var bossHp = Math.round(spec.hp * defenseDiffMul() * coopBossHpMul());
           var boss = {
             slot: 500 + round, kind: bossKind, tier: 4, team: 1, boss: true,
             name: bossDef.name + " (보스)",
@@ -5045,7 +5593,8 @@
             slowT: 0, stunT: 0, shred: 0, pose: null, target: null, net: null, juggle: 0, bounces: 0,
             /* duel AI state */
             aiState: "intro", aiT: 1.15, pattern: null, patternCd: 1.0,
-            stagger: 0, staggerMax: 90 + round * 22, staggerDecayT: 0,
+            stagger: 0, staggerMax: Math.round((90 + round * 22) * (1 + 0.4 * (coopN() - 1))), staggerDecayT: 0,
+            ctrl: -1, targetUnit: null, hitSet: {}, justSet: {},
             enraged: false, indicator: null, indFill: null,
             lockX: 0, lockZ: 0, dirX: -1, dirZ: 0, hitsLeft: 0, strikeT: 0,
             justDone: false, strafeDir: 1, strafeT: 0
@@ -5053,16 +5602,21 @@
           d.enemies.push(boss);
           d.boss = boss;
           announce(round >= DEF_MAX_ROUND ? "최종 보스 카이도우!" : "보스 듀얼! " + bossDef.name, 1400);
-          statusEl.textContent = "보스 듀얼 — " + bossDef.name + "와(과) 1대1! 패턴 예고(빨간 표시)를 보고 대시로 피하고, 빈틈에 콤보를 넣으세요. 그로기 게이지를 채우면 무방비!" +
+          statusEl.textContent = "보스 듀얼 — " + bossDef.name + "와(과) " +
+            (defCoop ? coopConnected() + "명 협동 듀얼! 다 같이 패턴 예고(빨간 표시)를 보고 대시로 피하고, 빈틈에 콤보를 넣으세요."
+                     : "1대1! 패턴 예고(빨간 표시)를 보고 대시로 피하고, 빈틈에 콤보를 넣으세요.") +
+            " 그로기 게이지를 채우면 무방비!" +
             (round >= DEF_MAX_ROUND ? " 쓰러뜨리면 디펜스 승리!"
               : " 처치하면 목재 +" + spec.wood + ", 소환권 +" + spec.tickets + "!");
           SFX.ko();
+          pushDefFx({ k: "sfx", name: "ko" });
+          pushDefFx({ k: "shake", v: 0.22 });
           shake = Math.max(shake, reducedMotion ? 0.05 : 0.22);
           updateDefenseHUD();
         }
         function spawnDefenseEnemy(round) {
           var d = defense;
-          var hpScale = DEF_HP_SCALE[round - 1] * defenseDiffMul();
+          var hpScale = DEF_HP_SCALE[round - 1] * defenseDiffMul() * coopEnemyHpMul();
           var pool = ["marine", "pirate", "fast"];
           if (round >= 2) pool.push("zombie", "marine");
           if (round >= 3) pool.push("ranged", "pirate", "fast");
@@ -5096,7 +5650,8 @@
             gold: Math.round((Math.round(t.gold * 1.3) + round * 2) * (isElite ? 2.5 : 1)),
             atkCd: rand(0.3, 0.9), ranged: !!t.ranged,
             slowT: 0, stunT: 0, shred: 0, pose: null, target: null, net: null, juggle: 0, bounces: 0,
-            walkPhase: rand(0, 6), lane: lane, elite: isElite, eliteLabel: eliteLabel, hasToken: false
+            walkPhase: rand(0, 6), lane: lane, elite: isElite, eliteLabel: eliteLabel, hasToken: false,
+            ctrl: -1, tokenFor: -1, netX: 0, netZ: 0, netY: 0, netFacing: -Math.PI / 2
           };
           if (isElite) {
             model.grp.scale.multiplyScalar(1.22);
@@ -5112,18 +5667,21 @@
           model.grp.position.set(enemy.x, 0, enemy.z);
           d.enemies.push(enemy);
         }
-        function defenseOwnedCounts() {
+        function defenseOwnedCounts(autoOnly) {
           var counts = {};
           function add(kind, tier) {
             var key = kind + ":" + tier;
             counts[key] = (counts[key] || 0) + 1;
           }
-          defense.squad.forEach(function (u) { add(u.kind, u.tier); });
+          defense.squad.forEach(function (u) {
+            if (autoOnly && u.ctrl >= 0) return; /* protect player units */
+            add(u.kind, u.tier);
+          });
           defense.bench.forEach(function (b) { add(b.kind, b.tier); });
           return counts;
         }
-        function availableRecipes() {
-          var counts = defenseOwnedCounts();
+        function availableRecipes(autoOnly) {
+          var counts = defenseOwnedCounts(autoOnly);
           var list = [];
           /* generic triples */
           ROSTER.forEach(function (def) {
@@ -5156,29 +5714,37 @@
         function consumeMaterials(mats) {
           var consumedHero = false;
           var consumedPos = null;
+          var consumedCtrls = [];
           mats.forEach(function (m) {
             for (var i = 0; i < m.count; i++) {
               var benchIdx = defense.bench.findIndex(function (b) { return b.kind === m.kind && b.tier === m.tier; });
               if (benchIdx >= 0) { defense.bench.splice(benchIdx, 1); continue; }
-              var fieldIdx = defense.squad.findIndex(function (u) {
-                return u.kind === m.kind && u.tier === m.tier && u !== defenseHero;
-              });
-              if (fieldIdx < 0) {
-                fieldIdx = defense.squad.findIndex(function (u) { return u.kind === m.kind && u.tier === m.tier; });
+              /* spend AI allies first, then other players' units, local hero last */
+              var prefs = [
+                function (u) { return u.ctrl < 0 && u !== defenseHero; },
+                function (u) { return u.ctrl > 0; },
+                function (u) { return true; }
+              ];
+              var fieldIdx = -1;
+              for (var pi = 0; pi < prefs.length && fieldIdx < 0; pi++) {
+                fieldIdx = defense.squad.findIndex(function (u) {
+                  return u.kind === m.kind && u.tier === m.tier && prefs[pi](u);
+                });
               }
               if (fieldIdx >= 0) {
                 var unit = defense.squad[fieldIdx];
                 if (unit === defenseHero) consumedHero = true;
+                if (unit.ctrl >= 0) consumedCtrls.push(unit.ctrl);
                 consumedPos = { x: unit.x, z: unit.z };
                 disposeDefenseUnit(unit);
                 defense.squad.splice(fieldIdx, 1);
               }
             }
           });
-          return { consumedHero: consumedHero, pos: consumedPos };
+          return { consumedHero: consumedHero, pos: consumedPos, consumedCtrls: consumedCtrls };
         }
         function addOwnedUnit(kind, tier, pos) {
-          if (defense.squad.length < DEF_FIELD_MAX) {
+          if (defense.squad.length < defFieldMax()) {
             var slotPos = pos || formationPos(defense.squad.length);
             var unit = makeDefenseUnit(kind, tier, slotPos.x, slotPos.z);
             if (defense.phase === "duel") unit.J.baseScale = unit.J.origBaseScale * 0.85;
@@ -5192,7 +5758,9 @@
           /* allied line: fixed slots the AI allies hold (no blob) */
           var spots = [
             { x: -0.9, z: 0 }, { x: -3.4, z: -1.5 }, { x: -3.4, z: 1.5 },
-            { x: -4.1, z: -0.75 }, { x: -4.1, z: 0.75 }, { x: -3.4, z: 0 }
+            { x: -4.1, z: -0.75 }, { x: -4.1, z: 0.75 }, { x: -3.4, z: 0 },
+            { x: -4.7, z: -1.6 }, { x: -4.7, z: 1.6 }, { x: -4.7, z: 0 },
+            { x: -2.7, z: -2.0 }, { x: -2.7, z: 2.0 }, { x: -2.7, z: 0 }
           ];
           return spots[i % spots.length];
         }
@@ -5200,44 +5768,59 @@
            line slot (by order among non-hero squad members). During
            the duel allies step further back, out of the duel space. */
         function homePosFor(u) {
-          if (u === defenseHero) return { x: -0.9, z: 0 };
+          if (isPlayerUnit(u)) return { x: -0.9, z: 0 };
           var idx = 0;
           for (var i = 0; i < defense.squad.length; i++) {
             if (defense.squad[i] === u) break;
-            if (defense.squad[i] !== defenseHero) idx++;
+            if (!isPlayerUnit(defense.squad[i])) idx++;
           }
           if (defense.phase === "duel") {
             var duelSpots = [
               { x: -5.15, z: -1.7 }, { x: -5.15, z: 1.7 }, { x: -5.5, z: -0.85 },
-              { x: -5.5, z: 0.85 }, { x: -5.15, z: 0 }
+              { x: -5.5, z: 0.85 }, { x: -5.15, z: 0 }, { x: -5.8, z: -1.7 },
+              { x: -5.8, z: 1.7 }, { x: -5.8, z: 0 }
             ];
             return duelSpots[idx % duelSpots.length];
           }
           var spots = [
             { x: -3.4, z: -1.5 }, { x: -3.4, z: 1.5 }, { x: -4.1, z: -0.75 },
-            { x: -4.1, z: 0.75 }, { x: -3.4, z: 0 }
+            { x: -4.1, z: 0.75 }, { x: -3.4, z: 0 }, { x: -4.7, z: -1.6 },
+            { x: -4.7, z: 1.6 }, { x: -4.7, z: 0 }, { x: -2.7, z: -2.0 },
+            { x: -2.7, z: 2.0 }
           ];
           return spots[idx % spots.length];
         }
         function combineRecipe(recipe, opts) {
           opts = opts || {};
           if (!defense || defense.wood < recipe.wood) return null;
+          if (defCoop && !isHost) return null; /* clients request, host combines */
           defense.wood -= recipe.wood;
           var consumed = consumeMaterials(recipe.mats);
           var unit = null;
-          if (defense.squad.length >= DEF_FIELD_MAX) {
+          var benchedCtrl = -1;
+          if (defense.squad.length >= defFieldMax()) {
             var weakest = null;
             defense.squad.forEach(function (u) {
-              if (u === defenseHero) return;
+              if (isPlayerUnit(u)) return;
               if (!weakest || u.tier < weakest.tier) weakest = u;
             });
+            if (!weakest && !opts.auto) {
+              defense.squad.forEach(function (u) {
+                if (u === defenseHero) return;
+                if (!weakest || u.tier < weakest.tier) weakest = u;
+              });
+            }
             if (weakest && (recipe.tier > weakest.tier || recipe.tier >= 4)) {
+              if (weakest.ctrl >= 0) benchedCtrl = weakest.ctrl;
               defense.bench.push({ kind: weakest.kind, tier: weakest.tier });
               disposeDefenseUnit(weakest);
               defense.squad.splice(defense.squad.indexOf(weakest), 1);
             }
           }
           unit = addOwnedUnit(recipe.result, recipe.tier, consumed.pos);
+          pushDefFx({ k: "burst", x: unit ? +unit.x.toFixed(2) : -3, z: unit ? +unit.z.toFixed(2) : 0,
+            color: TIER_COLORS[recipe.tier], count: recipe.tier >= 4 ? 90 : 40 });
+          pushDefFx({ k: "sfx", name: recipe.tier >= 4 ? "ko" : "special" });
           var legendary = recipe.tier >= 4;
           spawnParticles(unit ? unit.x : -3, 1.4, unit ? unit.z : 0, legendary ? 160 : 60,
             TIER_COLORS[recipe.tier], legendary ? 4.6 : 3.2, 0.8, 1.5, 2.2);
@@ -5257,18 +5840,45 @@
               legendary ? 1800 : 1100);
           }
           var heroSwitched = false;
-          if (unit && (legendary || consumed.consumedHero || !defenseHero || defense.squad.indexOf(defenseHero) < 0 ||
-              unit.tier > defenseHero.tier)) {
-            setDefenseHero(unit);
-            heroSwitched = true;
-          }
-          if (!opts.auto) {
-            statusEl.textContent = heroSwitched
-              ? resultName + " 완성! 더 강한 캐릭터를 직접 조종합니다. (역할: " + roleOf(recipe.result) + ")"
-              : resultName + " 완성! (역할: " + roleOf(recipe.result) + ")";
-          }
-          if (!defenseHero || defense.squad.indexOf(defenseHero) < 0) {
-            setDefenseHero(strongestUnit());
+          if (defCoop) {
+            /* players whose unit was spent (or benched) take the result;
+               anyone left without a unit gets the strongest AI ally */
+            var needCtrls = consumed.consumedCtrls.slice();
+            if (benchedCtrl >= 0) needCtrls.push(benchedCtrl);
+            needCtrls.forEach(function (idx) {
+              var pl = defCoop.players[idx];
+              if (!pl) return;
+              if (!playerUnitByIdx(idx)) pl.unitId = null;
+              if (pl.unitId == null && unit && unit.ctrl < 0) setPlayerUnit(idx, unit);
+            });
+            assignUnitlessPlayers(unit);
+            needCtrls.forEach(function (idx) {
+              var pl2 = defCoop.players[idx];
+              if (pl2 && pl2.connected && !playerUnitByIdx(idx)) {
+                defStatusFor(idx, "내 유닛이 조합 재료로 쓰였어요. 소환 버튼을 누르면 새 유닛을 조종해요!");
+              }
+            });
+            heroSwitched = !!(unit && unit.ctrl === defCoop.myIdx);
+            if (!opts.auto) {
+              var owner = unit && unit.ctrl >= 0 ? defCoop.players[unit.ctrl] : null;
+              statusEl.textContent = resultName + " 완성! (역할: " + roleOf(recipe.result) + ")" +
+                (owner ? " " + owner.nick + "님이 조종해요." : "");
+            }
+            syncLocalHero();
+          } else {
+            if (unit && (legendary || consumed.consumedHero || !defenseHero || defense.squad.indexOf(defenseHero) < 0 ||
+                unit.tier > defenseHero.tier)) {
+              setDefenseHero(unit);
+              heroSwitched = true;
+            }
+            if (!opts.auto) {
+              statusEl.textContent = heroSwitched
+                ? resultName + " 완성! 더 강한 캐릭터를 직접 조종합니다. (역할: " + roleOf(recipe.result) + ")"
+                : resultName + " 완성! (역할: " + roleOf(recipe.result) + ")";
+            }
+            if (!defenseHero || defense.squad.indexOf(defenseHero) < 0) {
+              setDefenseHero(strongestUnit());
+            }
           }
           pushCombineLog(recipe.label, recipe.tier, !!opts.auto);
           if (!opts.auto || $("combinePanel").classList.contains("show")) renderCombinePanel();
@@ -5305,6 +5915,7 @@
           $("combineBtn").classList.toggle("combine-ready", recipeCount > 0);
         }
         function setAutoCombine(on) {
+          if (defCoop && !isHost) { sendDefRequest({ t: "defAuto", on: !!on }); return; }
           autoCombineOn = !!on;
           try { window.localStorage.setItem("gyeogtugeim.autoCombine", autoCombineOn ? "1" : "0"); } catch (e) {}
           syncAutoCombineButtons();
@@ -5395,9 +6006,9 @@
           return { hard: hard, penalty: penalty };
         }
         function pickAutoRecipe() {
-          var counts = defenseOwnedCounts();
+          var counts = defenseOwnedCounts(true);
           var best = null, bestKey = -Infinity;
-          availableRecipes().forEach(function (recipe) {
+          availableRecipes(true).forEach(function (recipe) {
             var a = autoCombineAnalyze(recipe, counts);
             if (a.hard) return;
             var key = recipeScore(recipe) - a.penalty;
@@ -5407,6 +6018,7 @@
         }
         function runAutoCombine() {
           if (!autoCombineOn || !defense || defense.phase === "over") return;
+          if (defCoop && !isHost) return;
           if (autoCombineBusy) { autoCombinePending = true; return; }
           autoCombineBusy = true;
           autoCombinePending = false;
@@ -5439,6 +6051,7 @@
             }
             done.push(result);
             showAutoToast("자동조합: " + result.label, result.tier);
+            pushDefFx({ k: "toast", text: "자동조합: " + result.label, tier: result.tier });
             setTimeout(step, reducedMotion ? 60 : 380);
           })();
         }
@@ -5450,6 +6063,7 @@
           return best;
         }
         function setDefenseHero(unit) {
+          if (defCoop) { syncLocalHero(); return; }
           if (!unit) return;
           defenseHero = unit;
           updateControlLabels();
@@ -5459,8 +6073,9 @@
         function defenseGoldCost() {
           return 130 + defense.round * 20 + (defense.goldDraws || 0) * 35;
         }
-        function summonUnit() {
+        function summonUnit(byIdx) {
           if (!defense || defense.phase === "over") return;
+          if (defCoop && !isHost) { sendDefRequest({ t: "defSummon" }); return; }
           var cost = 0;
           if (defense.tickets > 0) defense.tickets--;
           else {
@@ -5497,8 +6112,14 @@
           var unit = addOwnedUnit(kind, 0, null);
           spawnParticles(unit ? unit.x : -4.6, 1.2, unit ? unit.z : 0, 36, CHARS[kind].fx, 2.4, 0.6, 1.2, 1.8);
           SFX.fight();
+          pushDefFx({ k: "burst", x: unit ? +unit.x.toFixed(2) : -4.6, z: unit ? +unit.z.toFixed(2) : 0,
+            color: CHARS[kind].fx, count: 36 });
+          pushDefFx({ k: "sfx", name: "fight" });
+          assignUnitlessPlayers(unit);
           var recipesNow = autoCombineOn ? 0 : availableRecipes().length;
-          statusEl.textContent = "흔함 " + CHARS[kind].name + " 소환! (역할: " + roleOf(kind) + ")" +
+          var summoner = defCoop && byIdx != null && defCoop.players[byIdx]
+            ? defCoop.players[byIdx].nick + "님이 " : "";
+          statusEl.textContent = summoner + "흔함 " + CHARS[kind].name + " 소환! (역할: " + roleOf(kind) + ")" +
             (unit ? "" : " 필드가 가득 차서 대기석에 보관했어요.") +
             (recipesNow ? " 조합 가능한 조합이 " + recipesNow + "개 있어요!" : "") +
             (cost ? " 골드 " + cost + " 사용." : "");
@@ -5531,7 +6152,11 @@
           if (u.state === "punch" || u.state === "kick" || u.state === "special" || u.state === "hit") return false;
           if (moveName === "special") {
             if (u.gauge < 100) {
-              if (u === defenseHero) statusEl.textContent = "게이지가 가득 차야 " + CHARS[u.kind].labels.special + "을(를) 쓸 수 있어요!";
+              if (isPlayerUnit(u)) {
+                var gaugeMsg = "게이지가 가득 차야 " + CHARS[u.kind].labels.special + "을(를) 쓸 수 있어요!";
+                if (defCoop) defStatusFor(u.ctrl, gaugeMsg);
+                else statusEl.textContent = gaugeMsg;
+              }
               return false;
             }
             u.gauge = 0;
@@ -5541,7 +6166,7 @@
           }
           var mv = MOVES[moveName];
           u.move = moveName; u.hitDone = false;
-          u.target = (defense.phase === "duel" && defense.boss && u === defenseHero)
+          u.target = (defense.phase === "duel" && defense.boss && isPlayerUnit(u))
             ? defense.boss : nearestDefenseEnemy(u);
           /* auto-face the target so attacks connect where you aim */
           if (u.target && dist(u, u.target) < 3.6) {
@@ -5552,6 +6177,7 @@
           var style = CHARS[u.kind].style;
           if (style === "sword" || style === "claw" || style === "staff" || style === "heavy") SFX.sword(); else SFX.swing();
           spawnTechniqueFx(u, moveName);
+          pushDefFx({ k: "tech", att: u.slot, move: moveName });
           return true;
         }
         function damageDefenseEnemy(att, enemy, moveName) {
@@ -5564,7 +6190,7 @@
           dmg *= 1 + Math.min(0.6, enemy.shred * 0.06);
           /* duel bonuses: just-dodge counter, groggy vulnerability,
              boss recovery punish window */
-          var isCounter = att === defenseHero && att.counterT > 0;
+          var isCounter = isPlayerUnit(att) && att.counterT > 0;
           if (isCounter) { dmg *= 1.8; att.counterT = 0; }
           if (enemy.boss && enemy.aiState === "groggy") dmg *= 1.35;
           else if (enemy.boss && enemy.aiState === "recover") dmg *= 1.2;
@@ -5601,6 +6227,8 @@
           enemy.vx += (dx / dl) * mv.knock * (enemy.boss ? 0.12 : 0.55);
           enemy.vz += (dz / dl) * mv.knock * (enemy.boss ? 0.12 : 0.55);
           spawnHitFx(att, enemy, moveName);
+          pushDefFx({ k: "hit", att: att.slot, ctrl: att.ctrl, move: moveName, dmg: dmg,
+            x: +enemy.x.toFixed(2), z: +enemy.z.toFixed(2), kind: att.kind });
           spawnFloatText("-" + dmg, enemy.x, 2.1 + enemy.y, enemy.z, "dmg");
           if (att === defenseHero) {
             combo++; comboDmg += dmg; comboTimer = 1.7;
@@ -5616,6 +6244,13 @@
           defense.gold += enemy.gold;
           spawnParticles(enemy.x, 1.1, enemy.z, enemy.boss ? 90 : 30,
             enemy.boss ? 0xffd23f : 0xffe9c9, enemy.boss ? 4.5 : 2.8, 0.7, 3.5, 1.8);
+          pushDefFx({ k: "burst", x: +enemy.x.toFixed(2), z: +enemy.z.toFixed(2),
+            color: enemy.boss ? 0xffd23f : 0xffe9c9, count: enemy.boss ? 60 : 22 });
+          if (enemy.boss) {
+            pushDefFx({ k: "sfx", name: "ko" });
+            pushDefFx({ k: "slowmo", v: 0.75 });
+            pushDefFx({ k: "shake", v: 0.3 });
+          }
           spawnFloatText("+" + enemy.gold + " 골드", enemy.x, 2.2, enemy.z, "dmg blocked");
           if (enemy.boss) {
             defense.wood += enemy.woodDrop || 0;
@@ -5705,6 +6340,7 @@
               setState(u, "enter", 0.7);
               statusEl.textContent = u.name + " 부활!";
               renderSquadBar();
+              assignUnitlessPlayers(u);
             }
             return;
           }
@@ -5742,7 +6378,7 @@
           }
           var busy = u.state === "punch" || u.state === "kick" || u.state === "special" ||
             u.state === "hit" || u.state === "sidestep" || u.state === "enter" || u.state === "down";
-          if (u === defenseHero) {
+          if (isPlayerUnit(u)) {
             if (!busy && !u.blocking && (u.moveX !== 0 || u.moveZ !== 0)) {
               var heroSpeed = 3.15 * CHARS[u.kind].speed * (u.slowT > 0 ? 0.5 : 1);
               var ml = Math.sqrt(u.moveX * u.moveX + u.moveZ * u.moveZ) || 1;
@@ -5795,13 +6431,13 @@
                 if (u.state !== "walk") setState(u, "walk", 0);
               } else if (u.state === "walk") setState(u, "idle", 0);
             }
-          } else if (u.state === "walk" && u !== defenseHero) {
+          } else if (u.state === "walk" && !isPlayerUnit(u)) {
             setState(u, "idle", 0);
           }
           u.x += u.vx * dt; u.z += u.vz * dt;
           var fr = Math.exp(-dt * 7);
           u.vx *= fr; u.vz *= fr;
-          if (u === defenseHero && defense.phase === "duel") {
+          if (isPlayerUnit(u) && defense.phase === "duel") {
             u.x = clamp(u.x, -4.7, 5.4); /* clean duel arena */
           } else {
             u.x = clamp(u.x, DEF_BASE_X + 0.5, DEF_BOUND_X);
@@ -5819,7 +6455,7 @@
               if (m.material) m.material.dispose();
             }
           });
-          boss.indicator = null; boss.indFill = null;
+          boss.indicator = null; boss.indFill = null; boss.indSig = null;
         }
         function showBossIndicator(boss, pat) {
           clearBossIndicator(boss);
@@ -5877,6 +6513,8 @@
           spawnFloatText("그로기! 지금 콤보!", boss.x, 3.1, boss.z, "burst");
           statusEl.textContent = boss.name + " 그로기! 무방비 상태예요 — 강공격으로 띄워 저글 콤보를 넣으세요!";
           SFX.ko();
+          pushDefFx({ k: "sfx", name: "ko" });
+          pushDefFx({ k: "shake", v: 0.24 });
           shake = Math.max(shake, reducedMotion ? 0.05 : 0.24);
           $("bossPattern").textContent = "그로기!";
         }
@@ -5887,10 +6525,51 @@
           statusEl.textContent = boss.name + " 분노! 더 빠르고 새 패턴을 써요. 예고 표시를 잘 보세요!";
           spawnParticles(boss.x, 1.4, boss.z, 70, 0xe8323e, 3.6, 0.8, 2.5, 2);
           SFX.special();
+          pushDefFx({ k: "sfx", name: "special" });
+          pushDefFx({ k: "burst", x: +boss.x.toFixed(2), z: +boss.z.toFixed(2), color: 0xe8323e, count: 50 });
           shake = Math.max(shake, reducedMotion ? 0.05 : 0.26);
         }
-        function pickBossPattern(boss) {
-          var hero = defenseHero;
+        /* Boss target selection: in co-op the boss duels every player
+           unit (patterns re-target, zones hit everyone inside); AI
+           allies only become the target if no player unit is standing.
+           Single-player: the hero, exactly as before. */
+        function alivePlayerUnits() {
+          if (!defCoop) {
+            return defenseHero && !defenseHero.eliminated ? [defenseHero] : [];
+          }
+          return defense.squad.filter(function (u) { return u.ctrl >= 0 && !u.eliminated; });
+        }
+        function duelTargets() {
+          if (!defCoop) return alivePlayerUnits();
+          return defense.squad.filter(function (u) {
+            return !u.eliminated && (u.ctrl >= 0 || u.assistState);
+          });
+        }
+        function pickBossTarget(boss) {
+          var players = alivePlayerUnits();
+          if (players.length) {
+            if (players.length > 1 && Math.random() < 0.35) {
+              return players[Math.floor(Math.random() * players.length)];
+            }
+            var best = null, bestD = 1e9;
+            players.forEach(function (u) {
+              var d = dist(boss, u);
+              if (d < bestD) { bestD = d; best = u; }
+            });
+            return best;
+          }
+          var alive = defense.squad.filter(function (u) { return !u.eliminated; });
+          if (!alive.length) return null;
+          alive.sort(function (a, b) { return b.tier - a.tier || b.hp - a.hp; });
+          return alive[0];
+        }
+        function bossTarget(boss) {
+          if (boss.targetUnit && !boss.targetUnit.eliminated &&
+              defense.squad.indexOf(boss.targetUnit) >= 0) return boss.targetUnit;
+          boss.targetUnit = pickBossTarget(boss);
+          return boss.targetUnit;
+        }
+        function pickBossPattern(boss, hero) {
           var d = hero ? dist(boss, hero) : 3;
           var pool = (BOSS_PATTERNS[boss.kind] || []).filter(function (p) {
             return !p.enrage || boss.enraged;
@@ -5914,14 +6593,17 @@
           return weighted[0].p;
         }
         function startBossPattern(boss) {
-          var hero = defenseHero;
-          if (!hero || hero.eliminated) return;
-          var pat = pickBossPattern(boss);
+          var hero = pickBossTarget(boss);
+          if (!hero) return;
+          boss.targetUnit = hero;
+          var pat = pickBossPattern(boss, hero);
           boss.pattern = pat;
           boss.aiState = "telegraph";
           boss.aiT = pat.windup * (boss.enraged ? 0.82 : 1);
           boss.windupTotal = boss.aiT;
           boss.justDone = false;
+          boss.justSet = {};
+          boss.hitSet = {};
           boss.hitDone = false;
           boss.lockX = hero.x; boss.lockZ = hero.z;
           var dx = hero.x - boss.x, dz = hero.z - boss.z;
@@ -5933,42 +6615,49 @@
           $("bossPattern").textContent = pat.name + "!";
           spawnFloatText(pat.name + "!", boss.x, 3.15, boss.z, "burst");
           SFX.swing();
+          pushDefFx({ k: "sfx", name: "swing" });
         }
-        /* A boss hit attempt against the hero. near = hero was close
+        /* A boss hit attempt against one unit. near = the unit was close
            enough that a dash here counts as a just-dodge even if the
-           dash carried them out of the actual hit zone. */
-        function bossHitHero(boss, dmgMul, near) {
-          var hero = defenseHero;
-          if (!hero || hero.eliminated) return;
-          if (hero.iframes > 0) {
-            if (near && !boss.justDone && hero.dashAge < 0.24) {
+           dash carried them out of the actual hit zone. Each player can
+           just-dodge (and counter) once per pattern. */
+        function bossHitUnit(boss, unit, dmgMul, near) {
+          if (!unit || unit.eliminated) return;
+          if (unit.iframes > 0) {
+            if (near && !boss.justSet[unit.slot] && unit.dashAge < 0.24) {
+              boss.justSet[unit.slot] = true;
               boss.justDone = true;
-              hero.counterT = 2.4;
-              hero.gauge = clamp(hero.gauge + 25, 0, 100);
+              unit.counterT = 2.4;
+              unit.gauge = clamp(unit.gauge + 25, 0, 100);
               slowmo = reducedMotion ? 0 : 0.55;
+              pushDefFx({ k: "slowmo", v: 0.55 });
               announce("저스트 회피!", 750);
-              spawnFloatText("저스트 회피! 카운터 준비!", hero.x, 2.7, hero.z, "burst");
-              statusEl.textContent = "저스트 회피 성공! 다음 공격이 카운터(피해·그로기 대폭 증가)예요!";
+              spawnFloatText("저스트 회피! 카운터 준비!", unit.x, 2.7, unit.z, "burst");
+              var msg = "저스트 회피 성공! 다음 공격이 카운터(피해·그로기 대폭 증가)예요!";
+              if (defCoop && unit.ctrl >= 0) defStatusFor(unit.ctrl, msg);
+              else statusEl.textContent = msg;
               SFX.special();
+              pushDefFx({ k: "sfx", name: "special" });
             } else {
-              spawnFloatText("회피!", hero.x, 2.2, hero.z, "dmg miss");
+              spawnFloatText("회피!", unit.x, 2.2, unit.z, "dmg miss");
             }
             return;
           }
           var dmg = Math.round(boss.dmg * dmgMul * (boss.enraged ? 1.18 : 1) * defenseDiffMul());
-          attackDefenseAlly(boss, hero, dmg);
+          attackDefenseAlly(boss, unit, dmg);
         }
         function fireBossPattern(boss) {
           var pat = boss.pattern;
-          var hero = defenseHero;
           clearBossIndicator(boss);
           boss.aiState = "active";
           boss.justDone = false;
           spawnTechniqueFx(boss, pat.pose);
+          pushDefFx({ k: "tech", att: boss.slot, move: pat.pose });
           if (pat.type === "charge") {
             boss.aiT = 0.58;
             setState(boss, pat.pose, MOVES[pat.pose].dur);
             SFX.swing();
+            pushDefFx({ k: "sfx", name: "swing" });
           } else if (pat.type === "aoe") {
             boss.aiT = 0.25;
             var r = pat.radius || 1.9;
@@ -5978,13 +6667,15 @@
             boom.position.set(boss.lockX, 0.75, boss.lockZ);
             addFxMesh(boom, "explosion", 0.5, { grow: 1.9 });
             SFX.heavy();
+            pushDefFx({ k: "bossBoom", x: +boss.lockX.toFixed(2), z: +boss.lockZ.toFixed(2), r: r, color: pat.color });
+            pushDefFx({ k: "sfx", name: "heavy" });
+            pushDefFx({ k: "shake", v: 0.26 });
             shake = Math.max(shake, reducedMotion ? 0.05 : 0.26);
-            if (hero) {
-              var hd = Math.sqrt((hero.x - boss.lockX) * (hero.x - boss.lockX) +
-                (hero.z - boss.lockZ) * (hero.z - boss.lockZ));
-              if (hd < r) bossHitHero(boss, pat.dmgMul, true);
-              else if (hd < r + 0.95) bossHitHero(boss, pat.dmgMul, true);
-            }
+            duelTargets().forEach(function (u) {
+              var hd = Math.sqrt((u.x - boss.lockX) * (u.x - boss.lockX) +
+                (u.z - boss.lockZ) * (u.z - boss.lockZ));
+              if (hd < r + 0.95) bossHitUnit(boss, u, pat.dmgMul, true);
+            });
           } else if (pat.type === "beam") {
             boss.aiT = 0.4;
             var len = 10.5;
@@ -5997,20 +6688,25 @@
             addFxMesh(beam, "beam", 0.55);
             spawnParticles(boss.x + boss.dirX * 3, 1.1, boss.z + boss.dirZ * 3, 50, pat.color, 3.4, 0.6, 2.5, 1.6);
             SFX.special();
+            pushDefFx({ k: "bossBeam", x: +boss.x.toFixed(2), z: +boss.z.toFixed(2),
+              dirX: +boss.dirX.toFixed(3), dirZ: +boss.dirZ.toFixed(3),
+              width: pat.width || 1.5, color: pat.color });
+            pushDefFx({ k: "sfx", name: "special" });
+            pushDefFx({ k: "shake", v: 0.24 });
             shake = Math.max(shake, reducedMotion ? 0.05 : 0.24);
-            if (hero) {
-              var relX = hero.x - boss.x, relZ = hero.z - boss.z;
+            duelTargets().forEach(function (u) {
+              var relX = u.x - boss.x, relZ = u.z - boss.z;
               var along = relX * boss.dirX + relZ * boss.dirZ;
               var perp = Math.abs(relX * boss.dirZ - relZ * boss.dirX);
               var halfW = (pat.width || 1.5) / 2 + 0.3;
-              if (along > 0 && perp < halfW) bossHitHero(boss, pat.dmgMul, true);
-              else if (along > 0 && perp < halfW + 0.85) bossHitHero(boss, pat.dmgMul, true);
-            }
+              if (along > 0 && perp < halfW + 0.85) bossHitUnit(boss, u, pat.dmgMul, true);
+            });
           } else if (pat.type === "proj") {
             boss.aiT = 0.3;
             boss.hitsLeft = pat.count || 3;
             boss.strikeT = 0;
             SFX.special();
+            pushDefFx({ k: "sfx", name: "special" });
           } else if (pat.type === "combo") {
             boss.hitsLeft = pat.hits || 3;
             boss.strikeT = 0.12;
@@ -6018,7 +6714,7 @@
           }
         }
         function updateBossDuel(boss, dt) {
-          var hero = defenseHero;
+          var hero = bossTarget(boss);
           boss.stateT += dt;
           if (boss.slowT > 0) boss.slowT -= dt;
           if (boss.staggerDecayT > 0) boss.staggerDecayT -= dt;
@@ -6041,7 +6737,7 @@
             spawnParticles(boss.x + rand(-0.5, 0.5), 1.3, boss.z + rand(-0.5, 0.5),
               2, 0xe8323e, 1.1, 0.5, -1.6, 1.6);
           }
-          if (!hero || hero.eliminated || defense.duelEndT > 0) {
+          if (!hero || defense.duelEndT > 0) {
             if (boss.state !== "down") setState(boss, "idle", 0);
             applyPose(boss, dt, elapsed);
             return;
@@ -6067,7 +6763,7 @@
             }
           } else if (boss.aiState === "telegraph") {
             var pat = boss.pattern;
-            /* hold the wind-up pose; track hero slowly for aoe/proj so
+            /* hold the wind-up pose; track target slowly for aoe so
                the indicator stays honest but dodgeable */
             boss.stateT = Math.min(boss.stateT, MOVES[pat.pose].dur * 0.34);
             if (pat.type === "aoe" && boss.aiT > 0.32) {
@@ -6098,13 +6794,19 @@
               boss.z += boss.dirZ * chargeSpeed * dt;
               boss.facing = Math.atan2(boss.dirX, boss.dirZ);
               spawnParticles(boss.x, 0.8, boss.z, 3, apat.color, 1.4, 0.4, 1, 1);
-              if (!boss.hitDone && dHero < 1.25) {
-                boss.hitDone = true;
-                bossHitHero(boss, apat.dmgMul, true);
-              } else if (!boss.hitDone && hero.iframes > 0 && dHero < 2.1) {
-                bossHitHero(boss, apat.dmgMul, true);
-                boss.hitDone = true;
-              }
+              duelTargets().forEach(function (u) {
+                if (boss.hitSet[u.slot]) return;
+                var du = dist(boss, u);
+                if (du < 1.25) {
+                  boss.hitSet[u.slot] = true;
+                  boss.hitDone = true;
+                  bossHitUnit(boss, u, apat.dmgMul, true);
+                } else if (u.iframes > 0 && du < 2.1) {
+                  boss.hitSet[u.slot] = true;
+                  boss.hitDone = true;
+                  bossHitUnit(boss, u, apat.dmgMul, true);
+                }
+              });
             } else if (apat.type === "combo") {
               boss.strikeT -= dt;
               boss.facing = Math.atan2(hero.x - boss.x, hero.z - boss.z);
@@ -6120,9 +6822,13 @@
                   boss.z += (cdz / cdl) * Math.min(0.85, cdl - 1.15);
                 }
                 spawnTechniqueFx(boss, "punch");
+                pushDefFx({ k: "tech", att: boss.slot, move: "punch" });
                 SFX.swing();
-                if (dist(boss, hero) < 1.75) bossHitHero(boss, apat.dmgMul, true);
-                else if (hero.iframes > 0 && dist(boss, hero) < 2.5) bossHitHero(boss, apat.dmgMul, true);
+                duelTargets().forEach(function (u) {
+                  var du = dist(boss, u);
+                  if (du < 1.75) bossHitUnit(boss, u, apat.dmgMul, true);
+                  else if (u.iframes > 0 && du < 2.5) bossHitUnit(boss, u, apat.dmgMul, true);
+                });
               }
             } else if (apat.type === "proj") {
               boss.strikeT -= dt;
@@ -6175,7 +6881,7 @@
           applyPose(boss, dt, elapsed);
         }
         function spawnBossProjectile(boss, pat) {
-          var hero = defenseHero;
+          var hero = pickBossTarget(boss);
           if (!hero) return;
           var meshP = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10),
             fxMaterial(pat.color, 0.95));
@@ -6190,6 +6896,7 @@
             t: 2.2, dmgMul: pat.dmgMul, boss: boss, color: pat.color
           });
           SFX.swing();
+          pushDefFx({ k: "sfx", name: "swing" });
         }
         function updateBossProjectiles(dt) {
           if (!defense.projectiles) return;
@@ -6200,12 +6907,13 @@
             p.mesh.position.set(p.x, 1.3, p.z);
             p.mesh.rotation.x += dt * 8;
             spawnParticles(p.x, 1.3, p.z, 1, p.color, 0.5, 0.35, 0.3, 0.4);
-            var hero = defenseHero;
             var hit = false;
-            if (hero && !hero.eliminated) {
-              var hd = Math.sqrt((hero.x - p.x) * (hero.x - p.x) + (hero.z - p.z) * (hero.z - p.z));
-              if (hd < 0.62) { bossHitHero(p.boss, p.dmgMul, true); hit = true; }
-              else if (hero.iframes > 0 && hd < 1.25) { bossHitHero(p.boss, p.dmgMul, true); hit = true; }
+            var targets = duelTargets();
+            for (var ti = 0; ti < targets.length && !hit; ti++) {
+              var u = targets[ti];
+              var hd = Math.sqrt((u.x - p.x) * (u.x - p.x) + (u.z - p.z) * (u.z - p.z));
+              if (hd < 0.62) { bossHitUnit(p.boss, u, p.dmgMul, true); hit = true; }
+              else if (u.iframes > 0 && hd < 1.25) { bossHitUnit(p.boss, u, p.dmgMul, true); hit = true; }
             }
             if (hit || p.t <= 0 || Math.abs(p.x) > 7.5 || Math.abs(p.z) > 3.6) {
               scene.remove(p.mesh);
@@ -6218,7 +6926,15 @@
         /* ---------- hero tools: dash / assist / tag ---------- */
         function heroDash() {
           if (!defense || defense.phase === "over" || defense.phase === "prep") return;
-          var hero = defenseHero;
+          if (defCoop && !isHost) {
+            sendDefRequest({ t: "defDash" });
+            predictDash();
+            return;
+          }
+          dashUnit(defCoop ? playerUnitByIdx(defCoop.myIdx) : defenseHero);
+        }
+        function dashUnit(hero) {
+          if (!defense || defense.phase === "over" || defense.phase === "prep") return;
           if (!hero || hero.eliminated || hero.dashCd > 0) return;
           if (hero.state === "hit" || hero.state === "down" || hero.state === "special") return;
           var dx = hero.moveX, dz = hero.moveZ;
@@ -6236,34 +6952,46 @@
           hero.stepDir = dz !== 0 ? Math.sign(dz) : 1;
           spawnParticles(hero.x, 0.8, hero.z, 16, CHARS[hero.kind].fx, 2.0, 0.4, 1, 1);
           SFX.swing();
+          pushDefFx({ k: "burst", x: +hero.x.toFixed(2), z: +hero.z.toFixed(2),
+            color: CHARS[hero.kind].fx, count: 14 });
         }
-        function callAssist() {
+        function callAssist(ctrlIdx) {
           if (!defense || defense.phase === "over" || defense.phase === "prep") return;
-          if (defense.assistCd > 0) {
-            statusEl.textContent = "어시스트 쿨타임 " + Math.ceil(defense.assistCd) + "초!";
+          if (defCoop && !isHost) { sendDefRequest({ t: "defAssist" }); return; }
+          if (ctrlIdx == null) ctrlIdx = defCoop ? defCoop.myIdx : -1;
+          var cd = defCoop && defCoop.players[ctrlIdx]
+            ? defCoop.players[ctrlIdx].assistCd : defense.assistCd;
+          if (cd > 0) {
+            var cdMsg = "어시스트 쿨타임 " + Math.ceil(cd) + "초!";
+            if (defCoop) defStatusFor(ctrlIdx, cdMsg); else statusEl.textContent = cdMsg;
             return;
           }
+          var caller = defCoop ? playerUnitByIdx(ctrlIdx) : defenseHero;
           var target = (defense.phase === "duel" && defense.boss)
-            ? defense.boss : nearestDefenseEnemy(defenseHero);
+            ? defense.boss : nearestDefenseEnemy(caller || strongestUnit());
           if (!target) {
-            statusEl.textContent = "어시스트할 적이 없어요!";
+            if (defCoop) defStatusFor(ctrlIdx, "어시스트할 적이 없어요!");
+            else statusEl.textContent = "어시스트할 적이 없어요!";
             return;
           }
           var ally = null;
           defense.squad.forEach(function (u) {
-            if (u === defenseHero || u.eliminated || u.assistState) return;
+            if (u.eliminated || u.assistState || isPlayerUnit(u)) return;
             if (!ally || u.tier > ally.tier) ally = u;
           });
           if (!ally) {
-            statusEl.textContent = "부를 수 있는 아군이 없어요!";
+            if (defCoop) defStatusFor(ctrlIdx, "부를 수 있는 아군이 없어요! (다른 플레이어 유닛은 부를 수 없어요)");
+            else statusEl.textContent = "부를 수 있는 아군이 없어요!";
             return;
           }
-          defense.assistCd = 8;
+          if (defCoop && defCoop.players[ctrlIdx]) defCoop.players[ctrlIdx].assistCd = 8;
+          else defense.assistCd = 8;
           ally.assistState = { phase: "go", t: 0, target: target, struck: false };
           ally.J.baseScale = ally.J.origBaseScale;
           spawnFloatText("어시스트! " + ally.name, ally.x, 2.7, ally.z, "burst");
           statusEl.textContent = ally.name + " 어시스트! " + CHARS[ally.kind].labels.kick + "!";
           SFX.fight();
+          pushDefFx({ k: "sfx", name: "fight" });
         }
         function updateAssist(u, dt) {
           var a = u.assistState;
@@ -6311,20 +7039,8 @@
             }
           }
         }
-        function tagTo(next, forced) {
-          if (!defense || !next || next.eliminated || next === defenseHero) return false;
-          if (!forced && defense.tagCd > 0) {
-            statusEl.textContent = "태그 쿨타임 " + Math.ceil(defense.tagCd) + "초!";
-            return false;
-          }
-          var old = defenseHero;
-          defense.tagCd = 3;
-          setDefenseHero(next);
+        function tagEntry(next, old) {
           next.J.baseScale = next.J.origBaseScale;
-          if (old && !old.eliminated && defense.phase === "duel") {
-            old.J.baseScale = old.J.origBaseScale * 0.85;
-          }
-          /* entry attack: dash in next to the action with i-frames */
           if (defense.phase === "duel" && defense.boss) {
             var boss = defense.boss;
             var ang = Math.atan2(next.x - boss.x, next.z - boss.z);
@@ -6337,11 +7053,58 @@
           next.iframes = Math.max(next.iframes, 0.85);
           next.assistState = null;
           spawnParticles(next.x, 1.2, next.z, 42, CHARS[next.kind].fx, 3.0, 0.6, 2.5, 1.8);
+          pushDefFx({ k: "burst", x: +next.x.toFixed(2), z: +next.z.toFixed(2),
+            color: CHARS[next.kind].fx, count: 36 });
           spawnFloatText("태그! " + next.name, next.x, 2.8, next.z, "burst");
-          statusEl.textContent = next.name + "(으)로 태그! 직접 조종합니다.";
           SFX.fight();
+          pushDefFx({ k: "sfx", name: "fight" });
           defenseStartAttack(next, "kick");
           renderSquadBar();
+        }
+        function tagTo(next, forced, ctrlIdx) {
+          if (!defense || !next || next.eliminated) return false;
+          if (defCoop && !isHost) {
+            sendDefRequest({ t: "defTag", unitId: next.slot });
+            return true;
+          }
+          if (defCoop) {
+            if (ctrlIdx == null) ctrlIdx = defCoop.myIdx;
+            var p = defCoop.players[ctrlIdx];
+            if (!p) return false;
+            var oldU = playerUnitByIdx(ctrlIdx);
+            if (next === oldU || next.ctrl >= 0) {
+              if (next.ctrl >= 0 && next.ctrl !== ctrlIdx) {
+                defStatusFor(ctrlIdx, next.name + "은(는) " +
+                  defCoop.players[next.ctrl].nick + "님이 조종 중이에요!");
+              }
+              return false;
+            }
+            if (!forced && p.tagCd > 0) {
+              defStatusFor(ctrlIdx, "태그 쿨타임 " + Math.ceil(p.tagCd) + "초!");
+              return false;
+            }
+            p.tagCd = 3;
+            setPlayerUnit(ctrlIdx, next);
+            if (oldU && !oldU.eliminated && defense.phase === "duel") {
+              oldU.J.baseScale = oldU.J.origBaseScale * 0.85;
+            }
+            defStatusFor(ctrlIdx, next.name + "(으)로 태그! 직접 조종합니다.");
+            tagEntry(next, oldU);
+            return true;
+          }
+          if (next === defenseHero) return false;
+          if (!forced && defense.tagCd > 0) {
+            statusEl.textContent = "태그 쿨타임 " + Math.ceil(defense.tagCd) + "초!";
+            return false;
+          }
+          var old = defenseHero;
+          defense.tagCd = 3;
+          setDefenseHero(next);
+          if (old && !old.eliminated && defense.phase === "duel") {
+            old.J.baseScale = old.J.origBaseScale * 0.85;
+          }
+          statusEl.textContent = next.name + "(으)로 태그! 직접 조종합니다.";
+          tagEntry(next, old);
           return true;
         }
         function updateDefenseEnemy(e, dt) {
@@ -6355,8 +7118,12 @@
           var fr = Math.exp(-dt * 6);
           e.vx *= fr; e.vz *= fr;
           var stunned = e.stunT > 0;
-          var hero = defenseHero;
-          var heroD = (hero && !hero.eliminated) ? dist(e, hero) : 1e9;
+          /* nearest player-controlled unit (the hero in single-player) */
+          var hero = null, heroD = 1e9;
+          alivePlayerUnits().forEach(function (u) {
+            var d = dist(e, u);
+            if (d < heroD) { heroD = d; hero = u; }
+          });
           /* target selection — anti-blob rules:
              · elites rush the base, only the hero (or point-blank line
                ally) can stop them: intercept them in front.
@@ -6373,8 +7140,8 @@
           var moving = false;
           var engage = null, engageD = 1e9;
           if (e.elite) {
-            if (heroD < 2.0) { engage = hero; engageD = heroD; }
-            else if (targetAlly && targetAlly !== hero && targetD < 0.95) {
+            if (hero && heroD < 2.0) { engage = hero; engageD = heroD; }
+            else if (targetAlly && !isPlayerUnit(targetAlly) && targetD < 0.95) {
               engage = targetAlly; engageD = targetD;
             } else if (e.ranged && targetAlly && targetD < 3.3 && e.x < 0.6) {
               engage = targetAlly; engageD = targetD;
@@ -6382,24 +7149,26 @@
           } else if (targetAlly && targetD < (e.ranged ? 3.5 : 2.3)) {
             engage = targetAlly; engageD = targetD;
           }
-          /* attack tokens on the hero */
-          if (engage === hero && !e.ranged) {
-            if (!e.hasToken) {
+          /* attack tokens: at most 2 melee enemies pile onto one player */
+          if (engage && isPlayerUnit(engage) && !e.ranged) {
+            if (e.tokenFor !== engage.slot) {
               var tokens = defense.enemies.filter(function (o) {
-                return o.hasToken && !o.eliminated;
+                return o.hasToken && o.tokenFor === engage.slot && !o.eliminated;
               }).length;
-              if (tokens < 2) e.hasToken = true;
+              e.hasToken = tokens < 2;
+              e.tokenFor = e.hasToken ? engage.slot : -1;
             }
-          } else if (heroD > 3.6) {
+          } else if (!engage || !isPlayerUnit(engage) || heroD > 3.6) {
             e.hasToken = false;
+            e.tokenFor = -1;
           }
           if (!stunned && defense.phase === "wave") {
-            if (engage === hero && !e.ranged && !e.hasToken) {
-              /* no token: circle the hero at range, don't pile in */
-              e.facing = Math.atan2(hero.x - e.x, hero.z - e.z);
-              if (heroD < 1.85) {
-                var awayX = (e.x - hero.x) / Math.max(0.001, heroD);
-                var awayZ = (e.z - hero.z) / Math.max(0.001, heroD);
+            if (engage && isPlayerUnit(engage) && !e.ranged && !e.hasToken) {
+              /* no token: circle the player at range, don't pile in */
+              e.facing = Math.atan2(engage.x - e.x, engage.z - e.z);
+              if (engageD < 1.85) {
+                var awayX = (e.x - engage.x) / Math.max(0.001, engageD);
+                var awayZ = (e.z - engage.z) / Math.max(0.001, engageD);
                 e.x += (awayX * 0.7 - awayZ * 0.7) * e.speed * dt;
                 e.z += (awayZ * 0.7 + awayX * 0.7) * e.speed * dt;
                 moving = true;
@@ -6424,6 +7193,9 @@
               defense.baseHp -= e.elite ? 2 : 1;
               defense.leaks = (defense.leaks || 0) + 1;
               spawnParticles(DEF_BASE_X, 1.2, e.z, 22, 0xff7a1a, 2.6, 0.55, 3, 1.4);
+              pushDefFx({ k: "burst", x: DEF_BASE_X, z: +e.z.toFixed(2), color: 0xff7a1a, count: 22 });
+              pushDefFx({ k: "sfx", name: "heavy" });
+              pushDefFx({ k: "shake", v: 0.2 });
               spawnFloatText("기지 -" + (e.elite ? 2 : 1), DEF_BASE_X, 2.5, e.z, "burst");
               SFX.heavy();
               shake = Math.max(shake, reducedMotion ? 0.05 : 0.2);
@@ -6474,10 +7246,12 @@
             return;
           }
           var dmg = dmgOverride || e.dmg;
-          var blocked = ally.blocking && ally === defenseHero;
+          var blocked = ally.blocking && isPlayerUnit(ally);
           if (blocked) dmg = Math.max(1, Math.round(dmg * 0.15));
           ally.hp -= dmg;
-          if (ally === defenseHero && !blocked && ally.hp > 0) {
+          pushDefFx({ k: "allyHit", x: +ally.x.toFixed(2), z: +ally.z.toFixed(2),
+            ranged: !!e.ranged, blocked: !!blocked });
+          if (isPlayerUnit(ally) && !blocked && ally.hp > 0) {
             /* readable hit reaction + brief i-frames vs multi-hits */
             if (ally.state !== "special") setState(ally, "hit", 0.34);
             ally.iframes = Math.max(ally.iframes, 0.45);
@@ -6508,7 +7282,26 @@
             ally.blocking = false;
             setState(ally, "down", 0);
             spawnFloatText("K.O.!", ally.x, 2.4, ally.z, "burst");
-            if (ally === defenseHero) {
+            pushDefFx({ k: "sfx", name: "ko" });
+            if (defCoop && ally.ctrl >= 0) {
+              var downCtrl = ally.ctrl;
+              var nextU = strongestUncontrolled(true);
+              if (nextU) {
+                setPlayerUnit(downCtrl, nextU);
+                defStatusFor(downCtrl, ally.name + " 쓰러졌어요! " + nextU.name + "(으)로 태그!");
+                statusEl.textContent = defCoop.players[downCtrl].nick + "님의 " + ally.name +
+                  " 쓰러졌어요! " + nextU.name + "(으)로 태그!";
+                tagEntry(nextU, ally);
+              } else if (defense.phase === "duel") {
+                setPlayerUnit(downCtrl, null);
+                defStatusFor(downCtrl, ally.name + " 쓰러졌어요! 관전 중이에요 — 라운드가 끝나면 복귀해요.");
+                if (defense.squad.every(function (u) { return u.eliminated; })) {
+                  endDefense(false, "보스 듀얼에서 전원이 쓰러졌어요… 조합으로 더 키워서 다시 도전하세요!");
+                }
+              } else {
+                defStatusFor(downCtrl, ally.name + " 쓰러졌어요! 7초 뒤 부활합니다.");
+              }
+            } else if (ally === defenseHero) {
               var next = defense.squad.find(function (u) { return !u.eliminated; });
               if (next) {
                 statusEl.textContent = ally.name + " 쓰러졌어요! " + next.name + "(으)로 태그!";
@@ -6526,12 +7319,30 @@
           }
           updateDefenseHUD();
         }
+        function coopFrontPos(i, n, duel) {
+          if (n <= 1) return { x: duel ? -1.6 : -0.9, z: 0 };
+          return {
+            x: (duel ? -1.6 : -0.9) - (i % 3) * 0.55,
+            z: clamp((i - (n - 1) / 2) * 0.62, -2.1, 2.1)
+          };
+        }
+        function placePlayerUnits(duel, heal) {
+          var units = defense.squad.filter(function (u) { return isPlayerUnit(u); });
+          units.sort(function (a, b) { return (a.ctrl || 0) - (b.ctrl || 0); });
+          units.forEach(function (u, i) {
+            if (u.eliminated) return;
+            var pos = coopFrontPos(i, units.length, duel);
+            u.x = pos.x; u.z = pos.z;
+            if (duel) u.facing = Math.PI / 2;
+            if (heal) u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.25));
+          });
+        }
         function startDefenseRound(round) {
           document.body.classList.remove("squad-open");
           var d = defense;
           d.round = round;
           d.phase = "wave";
-          d.toSpawn = DEF_WAVE_COUNT[round - 1];
+          d.toSpawn = DEF_WAVE_COUNT[round - 1] + 3 * (coopN() - 1);
           d.spawned = 0;
           d.spawnTimer = 0.4;
           d.bossSpawned = false;
@@ -6542,13 +7353,16 @@
             u.J.baseScale = u.J.origBaseScale;
             u.assistState = null;
           });
-          if (defenseHero && !defenseHero.eliminated) {
-            defenseHero.x = -0.9; defenseHero.z = 0;
-          }
+          assignUnitlessPlayers(null);
+          placePlayerUnits(false, false);
           announce("ROUND " + round + " / " + DEF_MAX_ROUND, 1000);
-          statusEl.textContent = "라운드 " + round + " 웨이브! 아군은 라인을 지키고, 당신은 전선 앞에서 빨간 엘리트(빠른 적·원거리·탱커)를 요격하세요. 웨이브를 막으면 보스 " +
-            CHARS[BOSS_TABLE[round - 1].kind].name + "와(과) 1대1 듀얼!";
+          statusEl.textContent = "라운드 " + round + " 웨이브! 아군은 라인을 지키고, " +
+            (defCoop ? "플레이어들은 전선 앞에서" : "당신은 전선 앞에서") +
+            " 빨간 엘리트(빠른 적·원거리·탱커)를 요격하세요. 웨이브를 막으면 보스 " +
+            CHARS[BOSS_TABLE[round - 1].kind].name + "와(과) " +
+            (defCoop ? coopConnected() + "명 협동 듀얼!" : "1대1 듀얼!");
           SFX.fight();
+          pushDefFx({ k: "sfx", name: "fight" });
           updateDefenseHUD();
         }
         function startDuel() {
@@ -6560,16 +7374,12 @@
             if (!e.boss) { e.eliminated = true; removeDefenseEnemyModel(e); }
           });
           d.enemies = d.enemies.filter(function (e) { return !e.eliminated; });
+          assignUnitlessPlayers(null);
           defense.squad.forEach(function (u) {
-            if (u !== defenseHero) u.J.baseScale = u.J.origBaseScale * 0.85;
+            if (!isPlayerUnit(u)) u.J.baseScale = u.J.origBaseScale * 0.85;
             u.assistState = null;
           });
-          if (defenseHero && !defenseHero.eliminated) {
-            defenseHero.x = -1.6; defenseHero.z = 0;
-            defenseHero.facing = Math.PI / 2;
-            defenseHero.hp = Math.min(defenseHero.maxHp,
-              defenseHero.hp + Math.round(defenseHero.maxHp * 0.25));
-          }
+          placePlayerUnits(true, true);
           spawnDefenseBoss(d.round);
           updateDefenseHUD();
         }
@@ -6579,48 +7389,70 @@
             endDefense(true, "6라운드 클리어! 최종 보스 카이도우를 쓰러뜨리고 써니호를 지켜냈어요!");
             return;
           }
-          d.tickets += 4;
-          var bonus = 90 + d.round * 25;
+          d.tickets += 4 + (coopN() >= 4 ? 1 : 0);
+          var bonus = 90 + d.round * 25 + 30 * (coopN() - 1);
           d.gold += bonus;
           d.phase = "prep";
-          d.prepTimer = 14;
+          d.prepTimer = defCoop ? 18 : 14;
           defense.squad.forEach(function (u) {
             u.J.baseScale = u.J.origBaseScale;
             u.assistState = null;
             if (!u.eliminated) u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.5));
             else { u.eliminated = false; u.hp = Math.round(u.maxHp * 0.7); setState(u, "idle", 0); }
           });
-          if (!defenseHero || defenseHero.eliminated) setDefenseHero(strongestUnit());
+          if (defCoop) { assignUnitlessPlayers(null); syncLocalHero(); }
+          else if (!defenseHero || defenseHero.eliminated) setDefenseHero(strongestUnit());
           announce("ROUND CLEAR!", 1100);
-          statusEl.textContent = "라운드 " + d.round + "/" + DEF_MAX_ROUND + " 클리어! 소환권 +4, 골드 +" + bonus +
+          statusEl.textContent = "라운드 " + d.round + "/" + DEF_MAX_ROUND + " 클리어! 소환권 +" +
+            (4 + (coopN() >= 4 ? 1 : 0)) + ", 골드 +" + bonus +
             ". 소환·조합으로 키운 뒤 다음 보스 " + CHARS[BOSS_TABLE[d.round].kind].name + "에 대비하세요!";
           SFX.fight();
+          pushDefFx({ k: "sfx", name: "fight" });
           updateDefenseHUD();
           renderSquadBar();
           runAutoCombine();
         }
-        function endDefense(won, text) {
+        function endDefense(won, text, fromNet) {
           if (!defense || defense.phase === "over") return;
           defense.phase = "over";
+          defense.overWon = won;
+          defense.overText = text;
           phase = "over";
           if (won) { wins++; streak++; } else { losses++; streak = 0; }
-          announce(won ? "VICTORY!" : "DEFEAT", 0);
+          announce(won ? "VICTORY!" : "DEFEAT", 0, fromNet || !!(defCoop && isHost));
           SFX.ko();
+          if (defCoop && isHost && !fromNet) {
+            netBroadcast({ t: "defOver", won: won, text: text });
+          }
           statusEl.textContent = text;
           var myMatch = matchId;
           setTimeout(function () {
             if (mode !== "defense" || matchId !== myMatch) return;
             $("resultTitle").textContent = won ? "디펜스 승리!" : "디펜스 패배…";
             $("resultText").textContent = text + " (라운드 " + defense.round + "/" + DEF_MAX_ROUND + " · 처치 " + defense.kills + " · " + wins + "승 " + losses + "패)";
-            $("againBtn").textContent = "다시 디펜스";
-            $("toLobbyBtn").style.display = "";
+            var againBtn = $("againBtn"), lobbyBtn = $("toLobbyBtn");
+            lobbyBtn.style.display = "";
+            if (defCoop && isHost) {
+              againBtn.textContent = "다시 디펜스 (전원)";
+              againBtn.disabled = false;
+              lobbyBtn.textContent = "협동 로비로";
+            } else if (defCoop) {
+              againBtn.textContent = "방장이 다시 시작할 수 있어요";
+              againBtn.disabled = true;
+              lobbyBtn.textContent = "방 나가기";
+            } else {
+              againBtn.textContent = "다시 디펜스";
+              againBtn.disabled = false;
+              lobbyBtn.textContent = "로비로";
+            }
             $("result").classList.add("show");
           }, reducedMotion ? 600 : 1300);
           updateDefenseHUD();
+          updateHUD();
         }
         function updateDefense(dt) {
           var d = defense;
-          if (!d || d.paused || $("combinePanel").classList.contains("show")) {
+          if (!d || d.paused || (!defCoop && $("combinePanel").classList.contains("show"))) {
             defense.squad.forEach(function (u) { applyPose(u, dt * 0.25, elapsed); });
             return;
           }
@@ -6630,10 +7462,10 @@
           } else if (d.phase === "wave") {
             d.waveTime += dt;
             var alive = d.enemies.filter(function (e) { return !e.eliminated; }).length;
-            if (d.spawned < d.toSpawn && alive < DEF_ENEMY_CAP) {
+            if (d.spawned < d.toSpawn && alive < defEnemyLimit() + 10) {
               d.spawnTimer -= dt;
               /* ~35-45s wave: spawn stream + travel + line fighting */
-              var interval = Math.max(1.05, 2.5 - d.round * 0.24);
+              var interval = Math.max(0.75, (2.5 - d.round * 0.24) * (1 - 0.05 * (coopN() - 1)));
               if (d.spawnTimer <= 0) {
                 d.spawnTimer = interval;
                 spawnDefenseEnemy(d.round);
@@ -6641,7 +7473,7 @@
               }
             }
             alive = d.enemies.filter(function (e) { return !e.eliminated; }).length;
-            if (alive > DEF_ENEMY_LIMIT) {
+            if (alive > defEnemyLimit()) {
               endDefense(false, "적이 너무 많이 쌓였어요! (유닛 카운트 초과)");
             } else if (d.spawned >= d.toSpawn && alive === 0 && d.phase === "wave") {
               startDuel();
@@ -6654,8 +7486,15 @@
           }
           if (d.assistCd > 0) d.assistCd -= dt;
           if (d.tagCd > 0) d.tagCd -= dt;
-          /* hero input */
-          applyDefenseInput();
+          if (defCoop) {
+            defCoop.players.forEach(function (p) {
+              if (!p) return;
+              if (p.assistCd > 0) p.assistCd -= dt;
+              if (p.tagCd > 0) p.tagCd -= dt;
+            });
+          }
+          /* player inputs (local + remote) */
+          applyDefenseInputs();
           defense.squad.slice().forEach(function (u) { updateDefenseUnit(u, dt); });
           /* separation allies */
           for (var i = 0; i < defense.squad.length; i++) {
@@ -6706,7 +7545,8 @@
             var pp = projectToArena(defenseHero.x, 2.45, defenseHero.z);
             plate.style.left = clamp(pp.left, 11, 89) + "%";
             plate.style.top = clamp(pp.top, 6, 92) + "%";
-            plate.textContent = "★ " + defenseHero.name +
+            plate.textContent = (defCoop && playerUnitByIdx(defCoop.myIdx) !== defenseHero
+              ? "관전 · " : "★ ") + defenseHero.name +
               (defenseHero.counterT > 0 ? " · 카운터!" : "");
             plate.style.display = defenseHero.eliminated ? "none" : "";
           }
@@ -6718,26 +7558,22 @@
             comboTimer -= dt;
             if (comboTimer <= 0) { combo = 0; comboDmg = 0; updateCombo(); }
           }
+          updatePlayerPlates();
           updateDefenseHUD();
         }
-        function applyDefenseInput() {
-          var f = defenseHero;
-          if (!f) return;
+        function applyInputToUnit(f, moveX, moveZ, block) {
           f.moveX = 0; f.moveZ = 0;
-          if (defense.phase === "over" || f.eliminated) { f.blocking = false; return; }
+          if (!defense || defense.phase === "over" || f.eliminated) { f.blocking = false; return; }
           var busy = f.state === "punch" || f.state === "kick" || f.state === "special" ||
             f.state === "hit" || f.state === "sidestep" || f.state === "down";
-          f.blocking = input.block && !busy;
+          f.blocking = !!block && !busy;
           if (f.blocking) {
             if (f.state !== "block") setState(f, "block", 0);
             return;
           }
           if (f.state === "block") setState(f, "idle", 0);
           if (busy) return;
-          if (input.left) f.moveX -= 1;
-          if (input.right) f.moveX += 1;
-          if (input.stepIn) f.moveZ -= 1;
-          if (input.stepOut) f.moveZ += 1;
+          f.moveX = moveX; f.moveZ = moveZ;
           if (f.moveX !== 0 || f.moveZ !== 0) {
             var foe = nearestDefenseEnemy(f);
             if (foe) {
@@ -6747,6 +7583,35 @@
             }
           }
         }
+        function localInputVec() {
+          return {
+            moveX: (input.right ? 1 : 0) - (input.left ? 1 : 0),
+            moveZ: (input.stepOut ? 1 : 0) - (input.stepIn ? 1 : 0),
+            block: input.block
+          };
+        }
+        function applyDefenseInputs() {
+          if (!defense) return;
+          if (!defCoop) {
+            if (defenseHero) {
+              var v = localInputVec();
+              applyInputToUnit(defenseHero, v.moveX, v.moveZ, v.block);
+            }
+            return;
+          }
+          defCoop.players.forEach(function (p, idx) {
+            if (!p || !p.connected) return;
+            var u = playerUnitByIdx(idx);
+            if (!u) return;
+            if (idx === defCoop.myIdx) {
+              var lv = localInputVec();
+              applyInputToUnit(u, lv.moveX, lv.moveZ, lv.block);
+            } else {
+              var ri = remoteInputs[idx] || { moveX: 0, moveZ: 0, block: false };
+              applyInputToUnit(u, ri.moveX, ri.moveZ, ri.block);
+            }
+          });
+        }
         function updateDefenseHUD() {
           if (!defense) return;
           var alive = defense.enemies.filter(function (e) { return !e.eliminated; }).length;
@@ -6754,9 +7619,9 @@
             ? Math.min(DEF_MAX_ROUND, defense.round + 1) : Math.max(1, defense.round);
           $("defRound").textContent = "ROUND " + shownRound + "/" + DEF_MAX_ROUND;
           var enemyEl = $("defEnemies");
-          enemyEl.textContent = "적 " + alive + "/" + DEF_ENEMY_LIMIT +
+          enemyEl.textContent = "적 " + alive + "/" + defEnemyLimit() +
             (defense.phase === "wave" ? " (남은 스폰 " + Math.max(0, defense.toSpawn - defense.spawned) + ")" : "");
-          enemyEl.classList.toggle("danger", alive > DEF_ENEMY_LIMIT - 6);
+          enemyEl.classList.toggle("danger", alive > defEnemyLimit() - 6);
           $("defBase").textContent = "기지 HP " + Math.max(0, defense.baseHp);
           $("defBase").classList.toggle("danger", defense.baseHp <= 5);
           $("defGold").textContent = "골드 " + defense.gold;
@@ -6768,7 +7633,7 @@
           $("defTimer").textContent = defense.phase === "prep"
             ? "준비 " + Math.max(0, Math.ceil(defense.prepTimer)) + "초"
             : defense.phase === "wave" ? "웨이브 " + Math.floor(defense.waveTime) + "초"
-            : defense.phase === "duel" ? "1대1 듀얼"
+            : defense.phase === "duel" ? (defCoop ? "협동 듀얼 " + coopConnected() + "명" : "1대1 듀얼")
             : defense.phase === "over" ? "종료" : "";
           $("summonBtn").textContent = defense.tickets > 0
             ? "흔함 소환 (소환권 " + defense.tickets + ")"
@@ -6800,12 +7665,16 @@
             $("dashBtn").classList.toggle("cd", defenseHero.dashCd > 0);
             $("dashBtn").classList.toggle("counter-ready", defenseHero.counterT > 0);
           }
-          $("assistBtn").classList.toggle("cd", (defense.assistCd || 0) > 0);
-          $("assistLabel").textContent = (defense.assistCd || 0) > 0
-            ? "어시스트 " + Math.ceil(defense.assistCd) : "어시스트";
+          var myAssistCd = defCoop && defCoop.players[defCoop.myIdx]
+            ? defCoop.players[defCoop.myIdx].assistCd || 0 : defense.assistCd || 0;
+          $("assistBtn").classList.toggle("cd", myAssistCd > 0);
+          $("assistLabel").textContent = myAssistCd > 0
+            ? "어시스트 " + Math.ceil(myAssistCd) : "어시스트";
           if (defenseHero) {
             $("specialBtn").classList.toggle("ready", defenseHero.gauge >= 100 && !defenseHero.eliminated);
-            $("defHeroName").textContent = "★ " + defenseHero.name + " · " + TIER_NAMES[defenseHero.tier];
+            $("defHeroName").textContent =
+              (defCoop && playerUnitByIdx(defCoop.myIdx) !== defenseHero ? "관전 · " : "★ ") +
+              defenseHero.name + " · " + TIER_NAMES[defenseHero.tier];
             $("defHeroName").className = "tier-" + defenseHero.tier;
             $("defHeroHp").style.width = clamp(defenseHero.hp / defenseHero.maxHp * 100, 0, 100) + "%";
             $("defHeroGauge").style.width = clamp(defenseHero.gauge, 0, 100) + "%";
@@ -6825,7 +7694,14 @@
             sname.textContent = (u === defenseHero ? "★ " : "") + u.name;
             var smeta = document.createElement("span");
             smeta.className = "smeta";
-            smeta.textContent = TIER_NAMES[u.tier] + " · " + u.role + " · HP " + Math.ceil(Math.max(0, u.hp)) + "/" + u.maxHp;
+            var ownerTxt = "";
+            if (defCoop && u.ctrl >= 0 && defCoop.players[u.ctrl]) {
+              ownerTxt = defCoop.players[u.ctrl].nick + " 조종 · ";
+              if (u.ctrl !== defCoop.myIdx) {
+                chip.style.borderColor = DEF_PLAYER_CSS[u.ctrl % DEF_MAX_PLAYERS];
+              }
+            }
+            smeta.textContent = ownerTxt + TIER_NAMES[u.tier] + " · " + u.role + " · HP " + Math.ceil(Math.max(0, u.hp)) + "/" + u.maxHp;
             var shp = document.createElement("span");
             shp.className = "shp";
             var fill = document.createElement("i");
@@ -6834,7 +7710,13 @@
             chip.appendChild(sname); chip.appendChild(smeta); chip.appendChild(shp);
             chip.addEventListener("click", function () {
               ensureAudio();
-              if (!u.eliminated && u !== defenseHero) tagTo(u);
+              if (u.eliminated || u === defenseHero) return;
+              if (defCoop && u.ctrl >= 0) {
+                statusEl.textContent = u.name + "은(는) " +
+                  defCoop.players[u.ctrl].nick + "님이 조종 중이에요!";
+                return;
+              }
+              tagTo(u);
             });
             host.appendChild(chip);
           });
@@ -6852,12 +7734,13 @@
           if (!defense) return;
           var recipes = availableRecipes();
           $("combineSub").textContent =
-            "필드 " + defense.squad.length + "/" + DEF_FIELD_MAX + "명 · 대기석 " + defense.bench.length +
+            "필드 " + defense.squad.length + "/" + defFieldMax() + "명 · 대기석 " + defense.bench.length +
             "명 · 소환권 " + defense.tickets + " · 골드 " + defense.gold + " · 목재 " + defense.wood +
             " — 소환은 흔함 12명만! 안흔함 이상은 전부 조합으로만 얻을 수 있어요. 같은 캐릭터·같은 등급 2개는 다음 등급 폼으로 진화하고, 조합표의 레시피로 새 캐릭터를 해금하세요." +
             (autoCombineOn
               ? " 자동조합 ON: 가능한 조합은 바로 자동으로 합치고, 전설 재료는 아껴둬요. 아래 목록은 아껴둔 재료라 직접 조합할 때만 써요."
-              : " 자동조합 OFF: 아래에서 직접 조합하세요.");
+              : " 자동조합 OFF: 아래에서 직접 조합하세요.") +
+            (defCoop ? " 협동 중에는 패널을 열어도 전투가 멈추지 않아요. 소환·조합은 누구나 할 수 있고 자원은 공유해요." : "");
           var logHost = $("combineLog");
           logHost.innerHTML = "";
           if (combineLog.length) {
@@ -6904,7 +7787,17 @@
             btn.type = "button";
             btn.className = "lbtn gold";
             btn.textContent = "조합하기";
-            btn.addEventListener("click", function () { ensureAudio(); combineRecipe(recipe); });
+            btn.addEventListener("click", function () {
+              ensureAudio();
+              if (defCoop && !isHost) {
+                sendDefRequest({ t: "defCombine", result: recipe.result, tier: recipe.tier,
+                  generic: !!recipe.generic,
+                  mats: recipe.mats.map(function (m) { return [m.kind, m.tier, m.count]; }) });
+                statusEl.textContent = "조합을 요청했어요…";
+              } else {
+                combineRecipe(recipe);
+              }
+            });
             row.appendChild(text); row.appendChild(btn);
             list.appendChild(row);
           });
@@ -6959,23 +7852,113 @@
             "스턴: 적 기절 · 이감: 이동속도 감소 · 방깎: 받는 피해 증가 누적 · 공증/공속증: 아군 전체 강화 · 단일 %딜: 적 최대체력 비례 추가 피해 · 끝딜: 체력 낮은 적에게 강함 · 마딜: 주변 적에게 범위 피해",
             "", false);
         }
-        function startDefense(heroKind) {
-          if (DEF_TIER[heroKind] !== 0) heroKind = "luffy"; /* hero starts 흔함 */
-          leaveOnline(false);
-          cleanupDefense();
+        function setupDefenseCommon() {
           buildDefenseStage();
-          mode = "defense"; isHost = true; phase = "fight"; matchId++;
+          mode = "defense"; phase = "fight"; matchId++;
           document.body.classList.add("defense");
           document.body.classList.remove("single");
           fighters.forEach(function (f) { f.J.root.visible = false; });
           defenseStage.visible = true;
+          document.body.classList.remove("squad-open");
+          combineLog = [];
+          $("autoToasts").innerHTML = "";
+          syncAutoCombineButtons();
+          combo = 0; comboDmg = 0; updateCombo();
+          $("result").classList.remove("show");
+          $("lobby").classList.remove("show");
+          closeRoster();
+          updateHUD();
+        }
+        function coopPlayersState() {
+          if (!defCoop) return [];
+          return defCoop.players.map(function (p) {
+            if (!p) return null;
+            return { idx: p.idx, nick: p.nick, kind: p.kind, ready: !!p.ready,
+              connected: !!p.connected, unitId: p.unitId,
+              assistCd: +(p.assistCd || 0).toFixed(2), tagCd: +(p.tagCd || 0).toFixed(2) };
+          });
+        }
+        function startCoopDefense() {
+          if (!defCoop || !isHost) return;
+          cleanupDefense();
+          setupDefenseCommon();
+          var players = defCoop.players.filter(function (p) { return p && p.connected; });
+          var n = Math.max(1, players.length);
+          defCoop.started = true;
+          defCoop.players.forEach(function (p) {
+            if (p) { p.unitId = null; p.assistCd = 0; p.tagCd = 0; p.ready = true; }
+          });
+          defense = {
+            round: 0, phase: "prep", prepTimer: 18, waveTime: 0,
+            squad: [], bench: [], enemies: [], boss: null, bossSpawned: false,
+            projectiles: [], assistCd: 0, tagCd: 0, duelEndT: 0, leaks: 0,
+            gold: 120 + 50 * (n - 1), tickets: 6 + 2 * (n - 1), wood: 0,
+            baseHp: 20 + 3 * (n - 1), kills: 0, goldDraws: 0,
+            toSpawn: 0, spawned: 0, spawnTimer: 0, speed: 1, paused: false,
+            heroKind: players[0] ? players[0].kind : "luffy",
+            coopN: n, fieldMax: Math.min(12, 6 + (n - 1)),
+            enemyLimit: DEF_ENEMY_LIMIT + 2 * (n - 1)
+          };
+          players.forEach(function (p, i) {
+            var pos = coopFrontPos(i, n, false);
+            var u = addOwnedUnit(p.kind, 0, pos);
+            if (u) setPlayerUnit(p.idx, u);
+          });
+          /* two AI allies fill the line; summons/combines grow the rest */
+          var used = players.map(function (p) { return p.kind; });
+          for (var ai = 0; ai < 2; ai++) {
+            var allyKind = randomSummonKind(used);
+            used.push(allyKind);
+            addOwnedUnit(allyKind, 0, formationPos(1 + ai));
+          }
+          statusEl.textContent = "협동 디펜스 시작! 각자 색 링 유닛을 조종해요. 소환·조합·골드는 부대 공유 — 정비 단계에서 키우고, 웨이브 뒤 보스를 다 같이 잡으세요!" +
+            (autoCombineOn ? " 자동조합 ON이라 조합은 알아서 해요." : "");
+          syncLocalHero();
+          renderSquadBar();
+          updateDefenseHUD();
+          netBroadcast({ t: "defStart", players: coopPlayersState(), autoCombineOn: autoCombineOn });
+          sendDefenseSnapshot(true);
+          announce("협동 디펜스 " + n + "명!", 1300);
+          runAutoCombine();
+        }
+        function startCoopDefenseClient(msg) {
+          cleanupDefense();
+          setupDefenseCommon();
+          isHost = false;
+          if (msg && msg.players) defCoop.players = msg.players;
+          defCoop.started = true;
+          if (msg && typeof msg.autoCombineOn === "boolean") {
+            autoCombineOn = msg.autoCombineOn;
+            syncAutoCombineButtons();
+          }
+          defense = {
+            round: 0, phase: "prep", prepTimer: 18, waveTime: 0,
+            squad: [], bench: [], enemies: [], boss: null, bossSpawned: false,
+            projectiles: [], assistCd: 0, tagCd: 0, duelEndT: 0, leaks: 0,
+            gold: 0, tickets: 0, wood: 0, baseHp: 20, kills: 0, goldDraws: 0,
+            toSpawn: 0, spawned: 0, spawnTimer: 0, speed: 1, paused: false,
+            heroKind: "luffy", coopN: 1, fieldMax: DEF_FIELD_MAX,
+            enemyLimit: DEF_ENEMY_LIMIT, mirror: true
+          };
+          defenseHero = null;
+          announce("협동 디펜스!", 1200);
+          statusEl.textContent = "협동 디펜스 시작! 내 색 링 유닛을 조종해요. 소환·조합은 누구나, 자원은 공유해요.";
+          updateDefenseHUD();
+        }
+        function startDefense(heroKind) {
+          if (DEF_TIER[heroKind] !== 0) heroKind = "luffy"; /* hero starts 흔함 */
+          leaveOnline(false);
+          cleanupDefense();
+          setupDefenseCommon();
+          isHost = true;
           defense = {
             round: 0, phase: "prep", prepTimer: 14, waveTime: 0,
             squad: [], bench: [], enemies: [], boss: null, bossSpawned: false,
             projectiles: [], assistCd: 0, tagCd: 0, duelEndT: 0, leaks: 0,
             gold: 120, tickets: 6, wood: 0, baseHp: 20, kills: 0, goldDraws: 0,
             toSpawn: 0, spawned: 0, spawnTimer: 0, speed: 1, paused: false,
-            heroKind: heroKind
+            heroKind: heroKind, coopN: 1, fieldMax: DEF_FIELD_MAX,
+            enemyLimit: DEF_ENEMY_LIMIT
           };
           var hero = addOwnedUnit(heroKind, 0, formationPos(0));
           /* weak start, all 흔함: one spare copy of the hero in the bench
@@ -6986,15 +7969,7 @@
           var ally2 = randomSummonKind([heroKind, ally1]);
           addOwnedUnit(ally1, 0, formationPos(1));
           addOwnedUnit(ally2, 0, formationPos(2));
-          document.body.classList.remove("squad-open");
           defenseHero = hero;
-          combineLog = [];
-          $("autoToasts").innerHTML = "";
-          syncAutoCombineButtons();
-          combo = 0; comboDmg = 0; updateCombo();
-          $("result").classList.remove("show");
-          $("lobby").classList.remove("show");
-          closeRoster();
           announce("랜덤 디펜스", 1200);
           statusEl.textContent = "정비 단계 — 소환·자동조합으로 키우세요. 라운드는 웨이브(아군 라인 + 엘리트 요격) → 보스 듀얼(1대1) 순서예요!" +
             (autoCombineOn ? " 자동조합 ON이라 조합은 알아서 해요." : "");
@@ -7025,8 +8000,639 @@
           $("combinePanel").classList.remove("show");
           $("squadBar").innerHTML = "";
           $("autoToasts").innerHTML = "";
+          defFxQueue = [];
+          updatePlayerPlates();
         }
 
+        /* ============================================================
+           Defense co-op netcode: host broadcasts compact snapshots
+           (~12Hz, array-encoded entities); clients reconcile a local
+           mirror (models created/removed by id), interpolate, predict
+           their own unit, and send inputs + action requests.
+           ============================================================ */
+        var DEF_STATE_LIST = ["idle", "walk", "punch", "kick", "special", "hit",
+          "sidestep", "block", "down", "enter", "getup", "winner", "air"];
+        var DEF_MOVE_LIST = [null, "punch", "kick", "special"];
+        var DEF_AI_STATES = ["intro", "idle", "telegraph", "active", "recover", "groggy"];
+        var DEF_PAT_TYPES = ["charge", "aoe", "beam", "proj", "combo"];
+        var ENEMY_KEYS = Object.keys(ENEMY_TYPES);
+        var KIND_IDX = {};
+        ROSTER.forEach(function (d, i) { KIND_IDX[d.id] = i; });
+        function defR2(v) { return Math.round(v * 100) / 100; }
+        function defR3(v) { return Math.round(v * 1000) / 1000; }
+        function defStateDur(state, move) {
+          if (move && MOVES[move]) return MOVES[move].dur;
+          if (state === "punch" || state === "kick" || state === "special") return MOVES[state].dur;
+          if (state === "sidestep") return 0.34;
+          if (state === "hit") return 0.34;
+          if (state === "enter") return 0.7;
+          if (state === "getup") return 0.45;
+          return 0;
+        }
+        var lastSentStatus = null, lastSentBossPattern = null, lastSentPlayersSig = null;
+        function buildDefenseSnapshot(force, includeFx) {
+          var d = defense;
+          var msg = {
+            t: "defSnap", round: d.round, phase: d.phase,
+            prep: defR2(Math.max(0, d.prepTimer)), wave: defR2(d.waveTime),
+            gold: d.gold, tickets: d.tickets, wood: d.wood, baseHp: d.baseHp,
+            kills: d.kills, toSpawn: d.toSpawn, spawned: d.spawned,
+            goldDraws: d.goldDraws || 0,
+            speed: d.speed, paused: d.paused ? 1 : 0,
+            coopN: d.coopN, fieldMax: d.fieldMax, enemyLimit: d.enemyLimit,
+            auto: autoCombineOn ? 1 : 0,
+            bench: d.bench.map(function (b) { return [KIND_IDX[b.kind], b.tier]; }),
+            cds: defCoop.players.map(function (p) {
+              return p ? [defR2(p.assistCd || 0), defR2(p.tagCd || 0)] : null;
+            }),
+            squad: d.squad.map(function (u) {
+              return [u.slot, KIND_IDX[u.kind], u.tier,
+                defR2(u.x), defR2(u.z), defR2(u.y), defR3(u.facing),
+                Math.round(u.hp), u.maxHp, Math.round(u.gauge),
+                DEF_STATE_LIST.indexOf(u.state), defR2(u.stateT),
+                DEF_MOVE_LIST.indexOf(u.move), u.walkDir, u.stepDir,
+                u.blocking ? 1 : 0, u.eliminated ? 1 : 0, u.ctrl,
+                defR2(u.J.baseScale / (u.J.origBaseScale || u.J.baseScale)),
+                defR2(Math.max(0, u.dashCd || 0)),
+                (u.iframes > 0 ? 1 : 0) | (u.counterT > 0 ? 2 : 0)];
+            }),
+            enemies: d.enemies.filter(function (e) { return !e.eliminated; }).map(function (e) {
+              var base = [e.slot, e.boss ? -1 : ENEMY_KEYS.indexOf(e.typeKey),
+                e.boss ? 1 : 0, e.boss ? KIND_IDX[e.kind] : -1,
+                defR2(e.x), defR2(e.z), defR2(e.y), defR3(e.facing),
+                Math.round(e.hp), e.maxHp, e.elite ? 1 : 0,
+                DEF_STATE_LIST.indexOf(e.state), defR2(e.stateT),
+                DEF_MOVE_LIST.indexOf(e.move), e.walkDir, e.stepDir,
+                e.boss ? defR3(e.J.baseScale)
+                       : defR3(e.model ? e.model.grp.scale.x : 1)];
+              if (e.boss) {
+                var pat = e.pattern;
+                base.push(Math.round(e.stagger), e.staggerMax, e.enraged ? 1 : 0,
+                  DEF_AI_STATES.indexOf(e.aiState),
+                  pat ? pat.name : "", pat ? DEF_PAT_TYPES.indexOf(pat.type) : -1,
+                  pat ? pat.color : 0,
+                  pat ? (pat.radius || pat.width || 0) : 0,
+                  defR2(e.lockX), defR2(e.lockZ), defR3(e.dirX), defR3(e.dirZ),
+                  e.windupTotal > 0 ? defR2(clamp(1 - e.aiT / e.windupTotal, 0, 1)) : 0,
+                  defR2(e.windupTotal || 0));
+              }
+              return base;
+            }),
+            proj: (d.projectiles || []).map(function (pr) {
+              return [defR2(pr.x), defR2(pr.z), pr.color];
+            }),
+            fx: includeFx ? defFxQueue : []
+          };
+          var status = statusEl.textContent;
+          if (force || status !== lastSentStatus) {
+            msg.status = status;
+            if (!force) lastSentStatus = status;
+          }
+          var bp = $("bossPattern").textContent;
+          if (force || bp !== lastSentBossPattern) {
+            msg.bossPattern = bp;
+            if (!force) lastSentBossPattern = bp;
+          }
+          var players = coopPlayersState();
+          var sig = JSON.stringify(players.map(function (p) {
+            return p ? [p.nick, p.kind, p.ready, p.connected, p.unitId] : null;
+          }));
+          if (force || sig !== lastSentPlayersSig) {
+            msg.players = players;
+            if (!force) lastSentPlayersSig = sig;
+          }
+          if (includeFx) defFxQueue = [];
+          return msg;
+        }
+        function sendDefenseSnapshot(force) {
+          if (!defCoop || !isHost || !defense) return;
+          netBroadcast(buildDefenseSnapshot(!!force, true));
+          if (force) {
+            lastSentStatus = statusEl.textContent;
+            lastSentBossPattern = $("bossPattern").textContent;
+          }
+        }
+        function sendDefenseSnapshotTo(conn) {
+          if (!defCoop || !isHost || !defense || !conn || !conn.open) return;
+          try { conn.send(buildDefenseSnapshot(true, false)); } catch (e) {}
+        }
+        function sendDefRequest(msg) {
+          if (hostConn && hostConn.open) {
+            try { hostConn.send(msg); } catch (e) {}
+          }
+        }
+        function sendDefInput() {
+          var v = localInputVec();
+          sendDefRequest({ t: "defInput", moveX: v.moveX, moveZ: v.moveZ, block: v.block });
+        }
+        function doDefSidestep(u, dir) {
+          if (!u || u.eliminated) return;
+          if (u.state !== "idle" && u.state !== "walk" && u.state !== "block") return;
+          u.stepDir = dir;
+          u.blocking = false;
+          setState(u, "sidestep", 0.34);
+          u.vz += dir * 3.6;
+          SFX.swing();
+          pushDefFx({ k: "sfx", name: "swing" });
+        }
+        var lastPredictMove = null, lastPredictAt = 0;
+        function predictAttack(moveName) {
+          var own = defCoop ? playerUnitByIdx(defCoop.myIdx) : null;
+          if (!own || own.eliminated) return;
+          if (own.state === "punch" || own.state === "kick" ||
+              own.state === "special" || own.state === "hit") return;
+          own.move = moveName;
+          own.hitDone = true;
+          setState(own, moveName, MOVES[moveName].dur);
+          own.blocking = false;
+          if (moveName === "special") {
+            own.gauge = 0;
+            SFX.special();
+            var fl = $("flash");
+            fl.classList.remove("show"); void fl.offsetWidth; fl.classList.add("show");
+          } else {
+            var style = CHARS[own.kind].style;
+            if (style === "sword" || style === "claw" || style === "staff" || style === "heavy") SFX.sword();
+            else SFX.swing();
+          }
+          spawnTechniqueFx(own, moveName);
+          lastPredictMove = moveName;
+          lastPredictAt = performance.now();
+        }
+        function predictDash() {
+          var own = defCoop ? playerUnitByIdx(defCoop.myIdx) : null;
+          if (!own || own.eliminated || own.dashCd > 0) return;
+          if (own.state === "hit" || own.state === "down" || own.state === "special") return;
+          var v = localInputVec();
+          var dx = v.moveX, dz = v.moveZ;
+          if (dx === 0 && dz === 0) { dx = Math.sin(own.facing); dz = Math.cos(own.facing); }
+          var dl = Math.max(0.001, Math.sqrt(dx * dx + dz * dz));
+          var dashMul = defense ? (defense.speed || 1) : 1;
+          own.dashVx = (dx / dl) * 8.6 * dashMul;
+          own.dashVz = (dz / dl) * 8.6 * dashMul;
+          own.dashCd = 1.05;
+          own.iframes = Math.max(own.iframes, 0.34);
+          own.blocking = false;
+          setState(own, "sidestep", 0.3);
+          own.stepDir = dz !== 0 ? Math.sign(dz) : 1;
+          spawnParticles(own.x, 0.8, own.z, 16, CHARS[own.kind].fx, 2.0, 0.4, 1, 1);
+          SFX.swing();
+        }
+        function defEntityBySlot(id) {
+          if (!defense) return null;
+          var i;
+          for (i = 0; i < defense.squad.length; i++) {
+            if (defense.squad[i].slot === id) return defense.squad[i];
+          }
+          for (i = 0; i < defense.enemies.length; i++) {
+            if (defense.enemies[i].slot === id) return defense.enemies[i];
+          }
+          return null;
+        }
+        function applyDefFx(ev) {
+          if (!ev || !defense) return;
+          if (ev.k === "float") {
+            spawnFloatText(ev.text, ev.x, ev.y, ev.z, ev.cls);
+          } else if (ev.k === "toast") {
+            showAutoToast(ev.text, ev.tier);
+            pushCombineLog(ev.text.replace(/^자동조합: /, ""), ev.tier, true);
+          } else if (ev.k === "sfx") {
+            if (SFX[ev.name]) SFX[ev.name]();
+          } else if (ev.k === "shake") {
+            shake = Math.max(shake, reducedMotion ? 0.05 : ev.v || 0.1);
+          } else if (ev.k === "slowmo") {
+            if (!reducedMotion) slowmo = Math.max(slowmo, ev.v || 0.5);
+            if ((ev.v || 0) >= 0.7) koZoom = 1;
+          } else if (ev.k === "burst") {
+            spawnParticles(ev.x, 1.1, ev.z, ev.count || 30, ev.color, 3.0, 0.65, 2.5, 1.8);
+          } else if (ev.k === "tech") {
+            var att = defEntityBySlot(ev.att);
+            if (!att) return;
+            var own = defCoop ? playerUnitByIdx(defCoop.myIdx) : null;
+            if (own && att === own && ev.move === lastPredictMove &&
+                performance.now() - lastPredictAt < 600) return;
+            spawnTechniqueFx(att, ev.move);
+            if (ev.move === "special" && (att === own || att.boss)) {
+              SFX.special();
+              var fl2 = $("flash");
+              fl2.classList.remove("show"); void fl2.offsetWidth; fl2.classList.add("show");
+            } else {
+              var st = CHARS[att.kind].style;
+              if (st === "sword" || st === "claw" || st === "staff" || st === "heavy") SFX.sword();
+              else SFX.swing();
+            }
+          } else if (ev.k === "hit") {
+            var kind = ev.kind && CHARS[ev.kind] ? ev.kind : "luffy";
+            spawnParticles(ev.x, 1.2, ev.z, ev.move === "punch" ? 16 : 28,
+              CHARS[kind].fx, 3.0, 0.5, 3.5, 1.2);
+            if (ev.move === "punch") SFX.hit(); else SFX.heavy();
+            if (ev.move !== "punch") shake = Math.max(shake, reducedMotion ? 0.03 : 0.09);
+            if (defCoop && ev.ctrl === defCoop.myIdx) {
+              combo++; comboDmg += ev.dmg || 0; comboTimer = 1.7;
+              updateCombo();
+            }
+          } else if (ev.k === "allyHit") {
+            spawnParticles(ev.x, 1.2, ev.z, 14, ev.blocked ? 0xa8d8ff : 0xff8a7a,
+              2.2, 0.45, 3, 1);
+            if (ev.blocked) SFX.block(); else SFX.hit();
+          } else if (ev.k === "bossBoom") {
+            var boom = new THREE.Mesh(new THREE.SphereGeometry((ev.r || 1.9) * 0.72, 16, 12),
+              fxMaterial(ev.color, 0.55));
+            boom.position.set(ev.x, 0.75, ev.z);
+            addFxMesh(boom, "explosion", 0.5, { grow: 1.9 });
+            spawnParticles(ev.x, 0.7, ev.z, 60, ev.color, 4.2, 0.75, 3.2, 2.4);
+          } else if (ev.k === "bossBeam") {
+            var len = 10.5;
+            var beam = new THREE.Mesh(
+              new THREE.CylinderGeometry((ev.width || 1.5) * 0.34, (ev.width || 1.5) * 0.42, len, 12),
+              fxMaterial(ev.color, 0.85));
+            beam.position.set(ev.x + ev.dirX * len / 2, 1.25, ev.z + ev.dirZ * len / 2);
+            beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+              new THREE.Vector3(ev.dirX, 0, ev.dirZ));
+            addFxMesh(beam, "beam", 0.55);
+            spawnParticles(ev.x + ev.dirX * 3, 1.1, ev.z + ev.dirZ * 3, 40, ev.color, 3.4, 0.6, 2.5, 1.6);
+          }
+        }
+        var lastPanelRenderAt = 0;
+        function applyDefenseSnapshot(msg) {
+          if (!defense || !defCoop || isHost) return;
+          var d = defense;
+          d.round = msg.round; d.phase = msg.phase;
+          d.prepTimer = msg.prep; d.waveTime = msg.wave;
+          d.gold = msg.gold; d.tickets = msg.tickets; d.wood = msg.wood;
+          d.baseHp = msg.baseHp; d.kills = msg.kills;
+          d.toSpawn = msg.toSpawn; d.spawned = msg.spawned;
+          d.goldDraws = msg.goldDraws || 0;
+          d.speed = msg.speed; d.paused = !!msg.paused;
+          d.coopN = msg.coopN; d.fieldMax = msg.fieldMax; d.enemyLimit = msg.enemyLimit;
+          d.bench = (msg.bench || []).map(function (b) {
+            return { kind: ROSTER[b[0]].id, tier: b[1] };
+          });
+          if (msg.status != null) statusEl.textContent = msg.status;
+          if (msg.bossPattern != null) $("bossPattern").textContent = msg.bossPattern;
+          if (msg.auto != null && autoCombineOn !== !!msg.auto) {
+            autoCombineOn = !!msg.auto;
+            syncAutoCombineButtons();
+          }
+          if (msg.players) defCoop.players = msg.players;
+          if (msg.cds) {
+            msg.cds.forEach(function (cd, i) {
+              if (cd && defCoop.players[i]) {
+                defCoop.players[i].assistCd = cd[0];
+                defCoop.players[i].tagCd = cd[1];
+              }
+            });
+          }
+          /* squad reconcile */
+          var seenS = {};
+          (msg.squad || []).forEach(function (a, order) {
+            var id = a[0];
+            seenS[id] = true;
+            var u = null;
+            for (var i = 0; i < d.squad.length; i++) {
+              if (d.squad[i].slot === id) { u = d.squad[i]; break; }
+            }
+            if (!u) {
+              u = makeDefenseUnit(ROSTER[a[1]].id, a[2], a[3], a[4]);
+              u.slot = id;
+              u.x = a[3]; u.z = a[4]; u.y = a[5]; u.facing = a[6];
+              d.squad.push(u);
+            }
+            u.netOrder = order;
+            u.netX = a[3]; u.netZ = a[4]; u.netY = a[5]; u.netFacing = a[6];
+            u.hp = a[7]; u.maxHp = a[8]; u.gauge = a[9];
+            var state = DEF_STATE_LIST[a[10]] || "idle";
+            var move = DEF_MOVE_LIST[a[12]];
+            var ownU = playerUnitByIdx(defCoop.myIdx);
+            var predicted = u === ownU &&
+              (u.state === "punch" || u.state === "kick" || u.state === "special" ||
+               u.state === "sidestep") && u.stateT < u.dur &&
+              state !== "hit" && state !== "down";
+            if (!predicted) {
+              if (u.state !== state) {
+                u.state = state; u.stateT = a[11]; u.move = move;
+                u.dur = defStateDur(state, move);
+              } else if (Math.abs(u.stateT - a[11]) > 0.35) {
+                u.stateT = a[11]; u.move = move; u.dur = defStateDur(state, move);
+              }
+            }
+            u.walkDir = a[13]; u.stepDir = a[14];
+            if (u !== ownU) u.blocking = !!a[15];
+            u.eliminated = !!a[16];
+            u.ctrl = a[17];
+            u.J.baseScale = u.J.origBaseScale * a[18];
+            if (u !== ownU || a[19] > 0) u.dashCd = a[19];
+            u.iframes = (a[20] & 1) ? Math.max(u.iframes, 0.15) : 0;
+            u.counterT = (a[20] & 2) ? 1 : 0;
+            updatePlayerRing(u);
+          });
+          for (var si = d.squad.length - 1; si >= 0; si--) {
+            if (!seenS[d.squad[si].slot]) {
+              disposeDefenseUnit(d.squad[si]);
+              d.squad.splice(si, 1);
+            }
+          }
+          d.squad.sort(function (a, b) { return (a.netOrder || 0) - (b.netOrder || 0); });
+          /* enemies reconcile */
+          var seenE = {};
+          d.boss = null;
+          (msg.enemies || []).forEach(function (a) {
+            var id = a[0];
+            seenE[id] = true;
+            var e = null;
+            for (var i = 0; i < d.enemies.length; i++) {
+              if (d.enemies[i].slot === id) { e = d.enemies[i]; break; }
+            }
+            var isBoss = !!a[2];
+            if (!e) {
+              if (isBoss) {
+                var bKind = ROSTER[a[3]].id;
+                var J = buildFighter(bKind, false);
+                J.baseScale = a[16];
+                J.origBaseScale = a[16];
+                J.root.scale.setScalar(a[16]);
+                e = { slot: id, kind: bKind, tier: 4, team: 1, boss: true,
+                  name: CHARS[bKind].name + " (보스)", J: J, model: null,
+                  x: a[4], z: a[5], y: a[6], vy: 0, vx: 0, vz: 0, facing: a[7],
+                  hp: a[8], maxHp: a[9], gauge: 0, eliminated: false,
+                  state: "idle", stateT: 0, dur: 0, move: null, hitDone: false,
+                  blocking: false, walkDir: 1, stepDir: 0, moveX: 0, moveZ: 0,
+                  slowT: 0, stunT: 0, shred: 0, pose: null, target: null,
+                  net: null, juggle: 0, bounces: 0, ctrl: -1,
+                  aiState: "intro", pattern: null, stagger: 0, staggerMax: 1,
+                  enraged: false, indicator: null, indFill: null, indSig: null,
+                  lockX: 0, lockZ: 0, dirX: -1, dirZ: 0, patInfo: null,
+                  netX: a[4], netZ: a[5], netY: a[6], netFacing: a[7] };
+              } else {
+                var typeKey = ENEMY_KEYS[a[1]] || "marine";
+                var model = buildEnemyModel(typeKey);
+                e = { slot: id, kind: "enemy", typeKey: typeKey, tier: 0, team: 1,
+                  name: ENEMY_TYPES[typeKey].name, model: model, J: null,
+                  x: a[4], z: a[5], y: a[6], vy: 0, vx: 0, vz: 0, facing: a[7],
+                  hp: a[8], maxHp: a[9], gauge: 0, eliminated: false,
+                  state: "walk", stateT: 0, dur: 0, move: null, hitDone: false,
+                  blocking: false, walkDir: 1, stepDir: 0, moveX: 0, moveZ: 0,
+                  slowT: 0, stunT: 0, shred: 0, pose: null, target: null,
+                  net: null, juggle: 0, bounces: 0, ctrl: -1,
+                  walkPhase: rand(0, 6), elite: !!a[10], hasToken: false,
+                  netX: a[4], netZ: a[5], netY: a[6], netFacing: a[7],
+                  prevX: a[4], prevZ: a[5] };
+                if (e.elite) {
+                  var ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 8, 28),
+                    new THREE.MeshBasicMaterial({ color: 0xe8323e, transparent: true, opacity: 0.95 }));
+                  ring.rotation.x = Math.PI / 2;
+                  ring.position.y = 0.05;
+                  model.grp.add(ring);
+                  e.eliteRing = ring;
+                }
+                model.grp.position.set(e.x, 0, e.z);
+              }
+              d.enemies.push(e);
+            }
+            e.netX = a[4]; e.netZ = a[5]; e.netY = a[6]; e.netFacing = a[7];
+            e.hp = a[8]; e.maxHp = a[9]; e.elite = !!a[10];
+            var eState = DEF_STATE_LIST[a[11]] || "idle";
+            if (e.state !== eState) {
+              e.state = eState; e.stateT = a[12];
+              e.move = DEF_MOVE_LIST[a[13]];
+              e.dur = defStateDur(eState, e.move);
+            } else if (e.boss) {
+              e.stateT = a[12]; /* telegraph pose is held on the host */
+              e.move = DEF_MOVE_LIST[a[13]];
+              e.dur = defStateDur(eState, e.move);
+            }
+            e.walkDir = a[14]; e.stepDir = a[15];
+            if (e.boss) {
+              e.J.baseScale = a[16];
+              e.stagger = a[17]; e.staggerMax = a[18];
+              e.enraged = !!a[19];
+              e.aiState = DEF_AI_STATES[a[20]] || "idle";
+              e.patInfo = a[22] >= 0 ? {
+                name: a[21], type: DEF_PAT_TYPES[a[22]], color: a[23],
+                radius: a[24], width: a[24],
+                lockX: a[25], lockZ: a[26], dirX: a[27], dirZ: a[28],
+                windupK: a[29], displayK: a[29], windupTotal: a[30]
+              } : null;
+              if (e.aiState !== "telegraph") e.patInfo = null;
+              d.boss = e;
+            } else if (e.model) {
+              e.model.grp.scale.setScalar(a[16]);
+            }
+          });
+          for (var ei = d.enemies.length - 1; ei >= 0; ei--) {
+            if (!seenE[d.enemies[ei].slot]) {
+              if (d.enemies[ei].boss) clearBossIndicator(d.enemies[ei]);
+              removeDefenseEnemyModel(d.enemies[ei]);
+              d.enemies.splice(ei, 1);
+            }
+          }
+          /* boss projectiles mirror */
+          var proj = msg.proj || [];
+          while (d.projectiles.length < proj.length) {
+            var meshP = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10),
+              fxMaterial(0xffffff, 0.95));
+            scene.add(meshP);
+            d.projectiles.push({ mesh: meshP, x: 0, z: 0, color: 0xffffff });
+          }
+          while (d.projectiles.length > proj.length) {
+            var old = d.projectiles.pop();
+            scene.remove(old.mesh);
+            old.mesh.geometry.dispose();
+            old.mesh.material.dispose();
+          }
+          proj.forEach(function (pr, i) {
+            var p = d.projectiles[i];
+            p.x = pr[0]; p.z = pr[1]; p.color = pr[2];
+            p.mesh.position.set(pr[0], 1.3, pr[1]);
+            p.mesh.material.color.setHex(pr[2]);
+          });
+          /* local hero reference (spectate strongest if unitless) */
+          var myU = playerUnitByIdx(defCoop.myIdx);
+          var heroU = myU || strongestUnit();
+          if (heroU !== defenseHero) {
+            defenseHero = heroU;
+            if (heroU) updateControlLabels();
+          }
+          (msg.fx || []).forEach(applyDefFx);
+          updateDefenseHUD(); /* HUD stays in sync even if rAF is throttled */
+          if ($("combinePanel").classList.contains("show") &&
+              performance.now() - lastPanelRenderAt > 600) {
+            lastPanelRenderAt = performance.now();
+            renderCombinePanel();
+          }
+        }
+        function updateClientBossIndicator(boss, dt) {
+          if (!boss) return;
+          if (boss.aiState !== "telegraph" || !boss.patInfo) {
+            if (boss.indicator) clearBossIndicator(boss);
+            return;
+          }
+          var pat = boss.patInfo;
+          var sig = pat.name + ":" + pat.type + ":" + pat.color;
+          if (boss.indSig !== sig) {
+            boss.lockX = pat.lockX; boss.lockZ = pat.lockZ;
+            boss.dirX = pat.dirX; boss.dirZ = pat.dirZ;
+            showBossIndicator(boss, { type: pat.type, color: pat.color,
+              radius: pat.radius, width: pat.width });
+            boss.indSig = sig;
+          }
+          pat.displayK = Math.min(1, (pat.displayK || 0) +
+            dt / Math.max(0.1, pat.windupTotal || 1));
+          var k = clamp(pat.displayK, 0.05, 1);
+          if (pat.type === "aoe") {
+            if (boss.indicator) boss.indicator.position.set(pat.lockX, 0.045, pat.lockZ);
+            if (boss.indFill) boss.indFill.position.set(pat.lockX, 0.055, pat.lockZ);
+          } else if (pat.type === "charge" || pat.type === "beam") {
+            var len = pat.type === "beam" ? 10.5 : 7.5;
+            [boss.indicator, boss.indFill].forEach(function (m, i) {
+              if (!m) return;
+              m.rotation.z = Math.atan2(pat.dirZ, pat.dirX);
+              m.position.set(boss.x + pat.dirX * len / 2, i ? 0.055 : 0.045,
+                boss.z + pat.dirZ * len / 2);
+            });
+          } else {
+            if (boss.indicator) boss.indicator.position.set(boss.x, 0.045, boss.z);
+            if (boss.indFill) boss.indFill.position.set(boss.x, 0.04, boss.z);
+          }
+          if (boss.indFill) {
+            if (pat.type === "charge" || pat.type === "beam") boss.indFill.scale.set(k, 1, 1);
+            else boss.indFill.scale.set(k, k, k);
+            boss.indFill.material.opacity = 0.2 + k * 0.3;
+          }
+          if (boss.indicator) {
+            boss.indicator.material.opacity = 0.3 + Math.sin(elapsed * 16) * 0.13;
+          }
+        }
+        function interpNetEntity(e, dt, rate) {
+          var dx = e.netX - e.x, dz = e.netZ - e.z;
+          if (dx * dx + dz * dz > 9) { e.x = e.netX; e.z = e.netZ; }
+          else {
+            var k = 1 - Math.exp(-dt * rate);
+            e.x += dx * k; e.z += dz * k;
+          }
+          e.y += ((e.netY || 0) - e.y) * (1 - Math.exp(-dt * 13));
+          var diffA = (e.netFacing || 0) - e.facing;
+          while (diffA > Math.PI) diffA -= Math.PI * 2;
+          while (diffA < -Math.PI) diffA += Math.PI * 2;
+          e.facing += diffA * (1 - Math.exp(-dt * 12));
+        }
+        function updateDefenseClient(dt) {
+          var d = defense;
+          if (!d || !defCoop) return;
+          defInputTimer -= dt;
+          if (defInputTimer <= 0) { defInputTimer = 0.05; sendDefInput(); }
+          var own = playerUnitByIdx(defCoop.myIdx);
+          /* own-unit movement prediction, reconciled by snapshots */
+          if (own && !own.eliminated && d.phase !== "over" && !d.paused) {
+            if (own.dashCd > 0) own.dashCd -= dt;
+            var v = localInputVec();
+            var busy = own.state === "punch" || own.state === "kick" ||
+              own.state === "special" || own.state === "hit" ||
+              own.state === "sidestep" || own.state === "down";
+            own.blocking = v.block && !busy;
+            if (own.blocking && own.state !== "block") setState(own, "block", 0);
+            if (!own.blocking && own.state === "block") setState(own, "idle", 0);
+            if (!busy && !own.blocking && (v.moveX !== 0 || v.moveZ !== 0)) {
+              var ml = Math.sqrt(v.moveX * v.moveX + v.moveZ * v.moveZ) || 1;
+              var spd = 3.15 * CHARS[own.kind].speed * (d.speed || 1);
+              own.x += (v.moveX / ml) * spd * dt;
+              own.z += (v.moveZ / ml) * spd * dt;
+              var foe = nearestDefenseEnemy(own);
+              if (foe) {
+                var fdx = foe.x - own.x, fdz = foe.z - own.z;
+                var fdl = Math.max(0.001, Math.sqrt(fdx * fdx + fdz * fdz));
+                own.walkDir = (v.moveX * fdx / fdl + v.moveZ * fdz / fdl) >= 0 ? 1 : -1;
+              }
+              if (own.state !== "walk") setState(own, "walk", 0);
+            } else if (own.state === "walk" && v.moveX === 0 && v.moveZ === 0) {
+              setState(own, "idle", 0);
+            }
+            if (own.dashVx || own.dashVz) {
+              own.x += (own.dashVx || 0) * dt;
+              own.z += (own.dashVz || 0) * dt;
+              var dfr = Math.exp(-dt * 7);
+              own.dashVx *= dfr; own.dashVz *= dfr;
+              if (Math.abs(own.dashVx) < 0.05) own.dashVx = 0;
+              if (Math.abs(own.dashVz) < 0.05) own.dashVz = 0;
+            }
+            own.x = clamp(own.x, d.phase === "duel" ? -4.7 : DEF_BASE_X + 0.5,
+              d.phase === "duel" ? 5.4 : DEF_BOUND_X);
+            own.z = clamp(own.z, -DEF_BOUND_Z, DEF_BOUND_Z);
+          }
+          d.squad.forEach(function (u) {
+            u.stateT += dt;
+            if ((u.state === "punch" || u.state === "kick" || u.state === "special" ||
+                 u.state === "sidestep" || u.state === "hit" || u.state === "enter") &&
+                u.dur > 0 && u.stateT > u.dur + 0.2) {
+              u.move = null;
+              setState(u, "idle", 0);
+            }
+            interpNetEntity(u, dt, u === own ? 4.5 : 13);
+            u.J.root.visible = !u.eliminated || u.state === "down";
+            applyPose(u, dt, elapsed);
+          });
+          d.enemies.forEach(function (e) {
+            e.stateT += dt;
+            var px = e.x, pz = e.z;
+            interpNetEntity(e, dt, 13);
+            if (e.boss) {
+              applyPose(e, dt, elapsed);
+              updateClientBossIndicator(e, dt);
+            } else if (e.model) {
+              var m = e.model;
+              var moved = Math.sqrt((e.x - px) * (e.x - px) + (e.z - pz) * (e.z - pz));
+              var speedEst = dt > 0 ? moved / dt : 0;
+              m.grp.position.set(e.x, e.y, e.z);
+              m.grp.rotation.y = e.facing;
+              e.walkPhase += dt * (speedEst > 0.15 ? 9 : 2.2);
+              var swing = Math.sin(e.walkPhase) * (speedEst > 0.15 ? 0.65 : 0.08);
+              m.legL.rotation.x = swing; m.legR.rotation.x = -swing;
+              m.armL.rotation.x = -swing * 0.8; m.armR.rotation.x = swing * 0.8;
+              m.body.position.y = 0.92 + Math.abs(Math.sin(e.walkPhase)) *
+                (speedEst > 0.15 ? 0.06 : 0.015);
+              var pct = clamp(e.hp / e.maxHp, 0, 1);
+              m.barFill.scale.x = Math.max(0.001, pct);
+              m.barFill.material.color.setHex(e.elite ? 0xe8323e :
+                pct > 0.5 ? 0x35bc62 : pct > 0.25 ? 0xffb02e : 0xe8323e);
+              m.barBg.quaternion.copy(camera.quaternion);
+              m.barFill.quaternion.copy(camera.quaternion);
+              if (e.eliteRing) {
+                var rp = 1 + Math.sin(elapsed * 6) * 0.16;
+                e.eliteRing.scale.set(rp, rp, rp);
+              }
+            }
+          });
+          (d.projectiles || []).forEach(function (pr) {
+            pr.mesh.rotation.x += dt * 8;
+            spawnParticles(pr.x, 1.3, pr.z, 1, pr.color, 0.5, 0.35, 0.3, 0.4);
+          });
+          if (heroRing && defenseHero) {
+            heroRing.visible = !defenseHero.eliminated;
+            heroRing.position.set(defenseHero.x, 0.05, defenseHero.z);
+            var pulseScale = 1 + Math.sin(elapsed * 5) * 0.08;
+            heroRing.scale.set(pulseScale, pulseScale, pulseScale);
+            heroRing.material.color.setHex(
+              defenseHero.counterT > 0 ? 0xff5a4e :
+              defenseHero.iframes > 0 ? 0x9fe8ff : 0xffd23f);
+            var plate = $("heroPlate");
+            var pp = projectToArena(defenseHero.x, 2.45, defenseHero.z);
+            plate.style.left = clamp(pp.left, 11, 89) + "%";
+            plate.style.top = clamp(pp.top, 6, 92) + "%";
+            plate.textContent = (own && defenseHero === own ? "★ " : "관전 · ") +
+              defenseHero.name + (defenseHero.counterT > 0 ? " · 카운터!" : "");
+            plate.style.display = defenseHero.eliminated ? "none" : "";
+          }
+          if (defenseStage && defenseStage.userData.portal) {
+            defenseStage.userData.portal.material.opacity = 0.24 + Math.sin(elapsed * 3.4) * 0.1;
+            defenseStage.userData.flag.rotation.y = Math.sin(elapsed * 3.2) * 0.28;
+          }
+          if (comboTimer > 0) {
+            comboTimer -= dt;
+            if (comboTimer <= 0) { combo = 0; comboDmg = 0; updateCombo(); }
+          }
+          updatePlayerPlates();
+          updateDefenseHUD();
+        }
         /* ============================================================
            Character select: 50-entry roster grid with search + group
            filter. Used by single (mine -> CPU), bot 2v2 (mine, bots
@@ -7078,16 +8684,16 @@
         }
         function renderRoster() {
           var query = ($("rosterSearch").value || "").trim().toLowerCase();
-          var base = rosterContext === "defensePick"
+          var base = (rosterContext === "defensePick" || rosterContext === "defenseCoopPick")
             ? ROSTER.filter(function (def) { return DEF_TIER[def.id] === 0; })
             : ROSTER;
           var list = base.filter(function (def) {
-            if (rosterContext !== "defensePick" && rosterFilter !== "전체" && def.cat !== rosterFilter) return false;
+            if (rosterContext !== "defensePick" && rosterContext !== "defenseCoopPick" && rosterFilter !== "전체" && def.cat !== rosterFilter) return false;
             if (!query) return true;
             var hay = (def.name + " " + def.group + " " + def.m.join(" ")).toLowerCase();
             return hay.indexOf(query) >= 0;
           });
-          $("rosterCount").textContent = rosterContext === "defensePick"
+          $("rosterCount").textContent = (rosterContext === "defensePick" || rosterContext === "defenseCoopPick")
             ? list.length + " / 12명 · 흔함"
             : list.length + " / 50명";
           var grid = $("rosterGrid");
@@ -7130,14 +8736,18 @@
           rosterContext = context;
           rosterSelected = context === "online" ? localFighter().kind
             : context === "singleCpu" ? fighters[2].kind
+            : context === "defenseCoopPick" && defCoop && defCoop.players[defCoop.myIdx]
+              ? defCoop.players[defCoop.myIdx].kind
             : context === "defensePick" && DEF_TIER[fighters[0].kind] !== 0 ? "luffy"
             : fighters[0].kind;
-          $("rosterFilters").style.display = context === "defensePick" ? "none" : "";
+          $("rosterFilters").style.display =
+            (context === "defensePick" || context === "defenseCoopPick") ? "none" : "";
           $("rosterTitle").textContent =
             context === "singleMine" ? "내 캐릭터 선택" :
             context === "singleCpu" ? "CPU 캐릭터 선택" :
             context === "practice" ? "내 캐릭터 선택 (봇은 랜덤)" :
             context === "defensePick" ? "디펜스 히어로 (흔함)" :
+            context === "defenseCoopPick" ? "협동 시작 캐릭터 (흔함)" :
             "온라인 캐릭터 선택";
           $("rosterSearch").value = "";
           rosterFilter = "전체";
@@ -7205,6 +8815,8 @@
             pickOnlineCharacter(kind);
           } else if (context === "defensePick") {
             startDefense(kind);
+          } else if (context === "defenseCoopPick") {
+            pickCoopCharacter(kind);
           }
         }
         $("rosterConfirmBtn").addEventListener("click", function () {
@@ -7213,13 +8825,25 @@
         });
         $("rosterRandomBtn").addEventListener("click", function () {
           ensureAudio();
-          confirmRosterPick(rosterContext === "defensePick" ? randomSummonKind(null) : randomKind(null));
+          confirmRosterPick((rosterContext === "defensePick" || rosterContext === "defenseCoopPick")
+            ? randomSummonKind(null) : randomKind(null));
         });
         $("rosterCloseBtn").addEventListener("click", function () { closeRoster(); });
         $("rosterSearch").addEventListener("input", renderRoster);
+        function pickCoopCharacter(kind) {
+          if (!defCoop) return;
+          var me = defCoop.players[defCoop.myIdx];
+          if (me) { me.kind = kind; me.ready = false; }
+          myReady = false;
+          if (isHost) netBroadcast({ t: "defLobby", players: coopPlayersState() });
+          else sendDefRequest({ t: "defPick", kind: kind });
+          renderCoopSlots();
+          lobbyStatus(CHARS[kind].name + "(으)로 선택했어요. 준비 완료를 눌러주세요. (기술: " +
+            CHARS[kind].m.join(" · ") + ")");
+        }
         $("pickBtn").addEventListener("click", function () {
           ensureAudio();
-          openRoster("online");
+          openRoster(roomType === "defense" ? "defenseCoopPick" : "online");
         });
 
         /* ---------------- lobby / mode buttons ---------------- */
@@ -7267,6 +8891,8 @@
         $("tagBtn").addEventListener("click", function () {
           ensureAudio();
           if (!defense) return;
+          if (defCoop && !isHost) { sendDefRequest({ t: "defTagNext" }); return; }
+          if (defCoop) { tagNextFor(defCoop.myIdx); return; }
           var alive = defense.squad.filter(function (u) { return !u.eliminated; });
           if (alive.length < 2) return;
           var idx = alive.indexOf(defenseHero);
@@ -7276,11 +8902,14 @@
         bindHold("assistBtn", function () { if (mode === "defense") callAssist(); });
         $("nextRoundBtn").addEventListener("click", function () {
           ensureAudio();
+          if (defCoop && !isHost) { sendDefRequest({ t: "defNext" }); return; }
           if (defense && defense.phase === "prep") startDefenseRound(defense.round + 1);
         });
         $("speedBtn").addEventListener("click", function () {
           if (!defense) return;
+          if (defCoop && !isHost) { sendDefRequest({ t: "defSpeed" }); return; }
           defense.speed = defense.speed === 1 ? 2 : 1;
+          if (defCoop) statusEl.textContent = "속도를 x" + defense.speed + "로 바꿨어요.";
           updateDefenseHUD();
         });
         $("squadToggleBtn").addEventListener("click", function () {
@@ -7291,10 +8920,15 @@
         });
         $("pauseBtn").addEventListener("click", function () {
           if (!defense) return;
+          if (defCoop && !isHost) { sendDefRequest({ t: "defPause" }); return; }
           defense.paused = !defense.paused;
+          if (defCoop) {
+            statusEl.textContent = defense.paused ? "일시정지했어요." : "계속 진행해요.";
+          }
           updateDefenseHUD();
         });
-        $("createBtn").addEventListener("click", createRoom);
+        $("createBtn").addEventListener("click", function () { createRoom("versus"); });
+        $("defenseCoopBtn").addEventListener("click", function () { createRoom("defense"); });
         $("joinBtn").addEventListener("click", joinRoom);
         $("codeInput").addEventListener("keydown", function (e) {
           if (e.key === "Enter") joinRoom();
@@ -7312,6 +8946,14 @@
         $("readyBtn").addEventListener("click", function () {
           ensureAudio();
           myReady = !myReady;
+          if (roomType === "defense" && defCoop) {
+            var meR = defCoop.players[defCoop.myIdx];
+            if (meR) meR.ready = myReady;
+            if (isHost) netBroadcast({ t: "defLobby", players: coopPlayersState() });
+            else sendDefRequest({ t: "defReady", ready: myReady });
+            renderCoopSlots();
+            return;
+          }
           fighters[localSlot].ready = myReady;
           if (mode === "online" && isHost) netBroadcast({ t: "lobby", lobby: lobbyState() });
           if (mode === "online" && !isHost && hostConn && hostConn.open) {
@@ -7322,6 +8964,7 @@
         $("startBtn").addEventListener("click", function () {
           ensureAudio();
           if (mode !== "online" || !isHost) return;
+          if (roomType === "defense") { startCoopDefense(); return; }
           netBroadcast({ t: "start", kinds: fighters.map(function (f) { return f.kind; }) });
           resetMatch();
           sendSnapshot(true);
@@ -7349,7 +8992,7 @@
             if (phase === "intro") {
               if (phaseT > 1.15 && phaseT < 1.2) { announce("FIGHT!", 650); SFX.fight(); }
               if (phaseT >= 1.25) { phase = "fight"; phaseT = 0; }
-            } else if (phase === "fight" && isHost) {
+            } else if (phase === "fight" && isHost && mode !== "defense") {
               timeLeft -= dt;
               if (timeLeft <= 0) {
                 timeLeft = 0;
@@ -7357,7 +9000,7 @@
                 endMatch(winningTeam, true);
               }
               updateHUD();
-            } else if (phase === "fight" && !isHost) {
+            } else if (phase === "fight" && !isHost && mode !== "defense") {
               timeLeft = Math.max(0, timeLeft - dt);
               updateHUD();
             }
@@ -7367,7 +9010,18 @@
             }
 
             if (mode === "defense") {
-              updateDefense(dt * (defense ? defense.speed : 1));
+              if (defCoop && !isHost) {
+                updateDefenseClient(dt);
+              } else {
+                updateDefense(dt * (defense ? defense.speed : 1));
+                if (defCoop && isHost) {
+                  defSnapTimer -= rawDt;
+                  if (defSnapTimer <= 0) {
+                    defSnapTimer = 1 / (Object.keys(conns).length > 4 ? 10 : 12);
+                    sendDefenseSnapshot(false);
+                  }
+                }
+              }
             } else if (phase !== "menu") {
               applyLocalInput();
               if (isHost) {

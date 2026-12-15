@@ -3539,13 +3539,20 @@
           return f.state === "punch" || f.state === "kick" || f.state === "special" ||
                  f.state === "hit" || f.state === "air" || f.state === "down" || f.state === "getup";
         }
+        var announceSeq = 0;
         function announce(word, holdMs, fromNet) {
+          var seq = ++announceSeq;
           overlayWord.textContent = word;
           overlayWord.classList.remove("pop");
           void overlayWord.offsetWidth;
           overlayWord.classList.add("pop");
           overlayWord.style.opacity = "1";
-          if (holdMs) setTimeout(function () { overlayWord.style.opacity = "0"; }, holdMs);
+          /* only the latest announcement may hide the overlay: a stale
+             timer from the previous game must not blank (or leave) the
+             new game's word */
+          if (holdMs) setTimeout(function () {
+            if (seq === announceSeq) overlayWord.style.opacity = "0";
+          }, holdMs);
           if (!fromNet && isHost && (mode === "online" || (mode === "defense" && defCoop))) netBroadcast({ t: "announce", word: word, hold: holdMs || 0 });
         }
         function projectToArena(x, y, z) {
@@ -3812,7 +3819,7 @@
           updateHUD();
           var myMatch = matchId;
           setTimeout(function () {
-            if (phase !== "over" || matchId !== myMatch) return;
+            if (phase !== "over" || matchId !== myMatch || mode === "defense") return;
             $("resultTitle").textContent = iWon ? "승리!" : "패배…";
             $("resultText").textContent = (iWon
               ? winNames + " 팀이 갑판을 지배했어요!"
@@ -4768,12 +4775,12 @@
             /* late join: hand them an AI ally to control right away */
             assignUnitlessPlayers(null);
             try {
-              conn.send({ t: "defStart", players: coopPlayersState(), autoCombineOn: autoCombineOn });
+              conn.send({ t: "defStart", players: coopPlayersState(), autoCombineOn: autoCombineOn, run: defenseRunId });
             } catch (e) {}
             sendDefenseSnapshotTo(conn);
             if (defense.phase === "over") {
               try {
-                conn.send({ t: "defOver", won: !!defense.overWon, text: defense.overText || "" });
+                conn.send({ t: "defOver", won: !!defense.overWon, text: defense.overText || "", run: defenseRunId });
               } catch (e) {}
             }
             statusEl.textContent = nick + "님이 협동 디펜스에 합류했어요!";
@@ -5052,9 +5059,24 @@
           } else if (msg.t === "defStart") {
             if (defCoop) startCoopDefenseClient(msg);
           } else if (msg.t === "defSnap") {
-            applyDefenseSnapshot(msg);
+            if (msg.run != null && msg.run < defenseRunId) {
+              /* snapshot from the previous run: ignore it so the old
+                 end state cannot overwrite a restarted game */
+            } else if (msg.run != null && msg.run > defenseRunId && defense) {
+              /* restart snapshot arrived without its defStart: rebuild
+                 the mirror for the new run, then apply the snapshot */
+              startCoopDefenseClient({ run: msg.run, players: msg.players });
+              applyDefenseSnapshot(msg);
+            } else {
+              applyDefenseSnapshot(msg);
+            }
           } else if (msg.t === "defOver") {
-            if (defCoop) endDefense(!!msg.won, msg.text || "", true);
+            /* only the current run may end the game; a defOver from the
+               previous run must not pop the timeout/clear message again
+               right after a restart */
+            if (defCoop && (msg.run == null || msg.run === defenseRunId)) {
+              endDefense(!!msg.won, msg.text || "", true);
+            }
           } else if (msg.t === "defToLobby") {
             if (defCoop) returnToCoopLobby(false);
           }
@@ -5187,6 +5209,12 @@
         var DEF_BOUND_X = 6.3, DEF_BOUND_Z = 2.45, DEF_BASE_X = -6.55, DEF_GATE_X = 6.9;
         var defense = null; /* active defense state or null */
         var defenseHero = null; /* local player's unit (spectate target if none) */
+        /* Monotonic id of the current defense run. Bumped on every
+           cleanup/start and carried in co-op defStart/defSnap/defOver
+           messages, so a late end-of-game message or result dialog from
+           the previous run (clear / unit-count exceeded) can never
+           reappear on top of a restarted game. */
+        var defenseRunId = 0;
         /* ---------- defense co-op (up to 8 players, host-authoritative) ----------
            Each connected player directly controls one squad unit (unit.ctrl =
            player index, -1 = AI ally). Squad, economy, summon/combine and the
@@ -7422,12 +7450,16 @@
           announce(won ? "VICTORY!" : "DEFEAT", 0, fromNet || !!(defCoop && isHost));
           SFX.ko();
           if (defCoop && isHost && !fromNet) {
-            netBroadcast({ t: "defOver", won: won, text: text });
+            netBroadcast({ t: "defOver", won: won, text: text, run: defenseRunId });
           }
           statusEl.textContent = text;
-          var myMatch = matchId;
+          var myMatch = matchId, myRun = defenseRunId, myDefense = defense;
           setTimeout(function () {
-            if (mode !== "defense" || matchId !== myMatch) return;
+            /* if the player already restarted, this dialog belongs to
+               the previous run: never show it over the new game */
+            if (mode !== "defense" || matchId !== myMatch ||
+                defenseRunId !== myRun || defense !== myDefense ||
+                !defense || defense.phase !== "over") return;
             $("resultTitle").textContent = won ? "디펜스 승리!" : "디펜스 패배…";
             $("resultText").textContent = text + " (라운드 " + defense.round + "/" + DEF_MAX_ROUND + " · 처치 " + defense.kills + " · " + wins + "승 " + losses + "패)";
             var againBtn = $("againBtn"), lobbyBtn = $("toLobbyBtn");
@@ -7855,6 +7887,17 @@
         function setupDefenseCommon() {
           buildDefenseStage();
           mode = "defense"; phase = "fight"; matchId++;
+          defenseRunId++; /* new run: stale end messages no longer apply */
+          /* reset every timer/overlay the previous game may have left
+             behind, so a restart after a clear or a unit-count/time
+             exceed starts from a clean slate instead of instantly
+             re-showing the old end state */
+          phaseT = 0; timeLeft = 90;
+          slowmo = 0; koZoom = 0; shake = 0;
+          announceSeq++; overlayWord.style.opacity = "0";
+          lastSentStatus = null; lastSentBossPattern = null;
+          lastSentPlayersSig = null;
+          defFxQueue = [];
           document.body.classList.add("defense");
           document.body.classList.remove("single");
           fighters.forEach(function (f) { f.J.root.visible = false; });
@@ -7863,8 +7906,11 @@
           combineLog = [];
           $("autoToasts").innerHTML = "";
           syncAutoCombineButtons();
-          combo = 0; comboDmg = 0; updateCombo();
+          combo = 0; comboTimer = 0; comboDmg = 0; updateCombo();
           $("result").classList.remove("show");
+          $("resultTitle").textContent = "";
+          $("resultText").textContent = "";
+          $("againBtn").disabled = false;
           $("lobby").classList.remove("show");
           closeRoster();
           updateHUD();
@@ -7916,7 +7962,7 @@
           syncLocalHero();
           renderSquadBar();
           updateDefenseHUD();
-          netBroadcast({ t: "defStart", players: coopPlayersState(), autoCombineOn: autoCombineOn });
+          netBroadcast({ t: "defStart", players: coopPlayersState(), autoCombineOn: autoCombineOn, run: defenseRunId });
           sendDefenseSnapshot(true);
           announce("협동 디펜스 " + n + "명!", 1300);
           runAutoCombine();
@@ -7924,6 +7970,9 @@
         function startCoopDefenseClient(msg) {
           cleanupDefense();
           setupDefenseCommon();
+          /* adopt the host's run id so only this run's snapshots and
+             end message apply; anything from the previous run is stale */
+          if (msg && msg.run != null) defenseRunId = msg.run;
           isHost = false;
           if (msg && msg.players) defCoop.players = msg.players;
           defCoop.started = true;
@@ -7993,6 +8042,7 @@
           $("bossPattern").textContent = "";
           defense = null;
           defenseHero = null;
+          defenseRunId++; /* invalidate pending dialogs/messages of the old run */
           document.body.classList.remove("defense");
           if (defenseStage) defenseStage.visible = false;
           if (heroRing) heroRing.visible = false;
@@ -8033,7 +8083,7 @@
         function buildDefenseSnapshot(force, includeFx) {
           var d = defense;
           var msg = {
-            t: "defSnap", round: d.round, phase: d.phase,
+            t: "defSnap", run: defenseRunId, round: d.round, phase: d.phase,
             prep: defR2(Math.max(0, d.prepTimer)), wave: defR2(d.waveTime),
             gold: d.gold, tickets: d.tickets, wood: d.wood, baseHp: d.baseHp,
             kills: d.kills, toSpawn: d.toSpawn, spawned: d.spawned,
@@ -8256,6 +8306,7 @@
         var lastPanelRenderAt = 0;
         function applyDefenseSnapshot(msg) {
           if (!defense || !defCoop || isHost) return;
+          if (msg.run != null && msg.run !== defenseRunId) return; /* stale run */
           var d = defense;
           d.round = msg.round; d.phase = msg.phase;
           d.prepTimer = msg.prep; d.waveTime = msg.wave;
@@ -9075,7 +9126,6 @@
           }
         }
         setupMenuPreview();
-        requestAnimationFrame(frame);
         requestAnimationFrame(frame);
       })();
     </script>
